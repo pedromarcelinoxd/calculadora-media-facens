@@ -26,7 +26,7 @@ manda suas notas pra lugar nenhum.
   preencher, aparece uma tabela pra você conferir, porque às vezes o leitor erra
   um número ou outro.
 - **Compartilhar** suas médias numa imagem no formato de story, com 5 cores pra
-  escolher. Também dá pra gerar um link com as notas pra mandar pra alguém.
+  escolher.
 - **Mudar os pesos** se alguma matéria usar uma conta diferente.
 - **Controlar as faltas** de cada matéria (o limite padrão é 20).
 - **Marcar provas, AFs e apresentações** numa agenda que conta os dias úteis até
@@ -50,8 +50,8 @@ substitui.
 É só abrir o `index.html` no navegador. Pronto.
 
 As notas ficam salvas no próprio navegador. Se você limpar os dados do navegador ou
-trocar de aparelho, elas somem. Pra levar pra outro lugar, usa o link de
-compartilhar.
+trocar de aparelho, elas somem. Pra levar pra outro lugar, usa o backup em
+`.json` (no botão Semestres).
 
 ### Rodando localmente
 
@@ -71,8 +71,6 @@ E abre `http://localhost:5173`.
   [Tesseract.js](https://github.com/naptha/tesseract.js). A imagem não é enviada
   pra nenhum servidor. Na primeira vez ele baixa os arquivos do leitor da
   internet, por isso pode demorar uns segundos.
-- O link de compartilhar leva as notas dentro do próprio link (depois do `#`).
-  Então só manda pra quem você quiser que veja.
 
 ## Arquivos
 

@@ -759,20 +759,13 @@
     }
   });
 
+  let ultimaRemovida = null;
+  let timerAviso = null;
+
   async function removerMateria(materia) {
     if (!materia || estado.materias.length <= MIN_MATERIAS) return;
     const indice = estado.materias.indexOf(materia);
-    const temNotas = [...IDS, "as"].some((id) => String(materia[id]).trim() !== "");
-
-    if (temNotas) {
-      const ok = await confirmar({
-        titulo: `Remover "${nomeDe(materia, indice)}"?`,
-        texto: "A matéria e todas as notas dela serão apagadas. Não dá para desfazer.",
-        acao: "Remover",
-        icone: "lixeira",
-      });
-      if (!ok) return;
-    }
+    const nome = nomeDe(materia, indice);
 
     const card = cardDe(materia);
     card?.classList.add("saindo");
@@ -781,7 +774,43 @@
     estado.materias.splice(estado.materias.indexOf(materia), 1);
     salvar();
     renderizar();
+
+    ultimaRemovida = { materia, indice };
+    mostrarAviso(`"${nome}" removida`);
   }
+
+  function mostrarAviso(mensagem) {
+    const aviso = $("aviso");
+    $("aviso-texto").textContent = mensagem;
+    aviso.hidden = false;
+    aviso.classList.remove("saindo");
+    clearTimeout(timerAviso);
+    timerAviso = setTimeout(esconderAviso, 6000);
+  }
+
+  function esconderAviso() {
+    const aviso = $("aviso");
+    clearTimeout(timerAviso);
+    aviso.classList.add("saindo");
+    setTimeout(() => {
+      if (aviso.classList.contains("saindo")) aviso.hidden = true;
+    }, 200);
+    ultimaRemovida = null;
+  }
+
+  $("aviso-desfazer").addEventListener("click", () => {
+    if (!ultimaRemovida || estado.materias.length >= MAX_MATERIAS) {
+      esconderAviso();
+      return;
+    }
+    const { materia, indice } = ultimaRemovida;
+    estado.materias.splice(Math.min(indice, estado.materias.length), 0, materia);
+    salvar();
+    renderizar();
+    esconderAviso();
+    cardDe(materia)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  });
+
 
   const ICONES = {
     lixeira: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
@@ -921,30 +950,11 @@
     });
   });
 
-  function codificar(dados) {
-    const bytes = new TextEncoder().encode(JSON.stringify(dados));
-    let bin = "";
-    bytes.forEach((b) => { bin += String.fromCharCode(b); });
-    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-  }
-
   function decodificar(texto) {
     const base = texto.replace(/-/g, "+").replace(/_/g, "/");
     const bin = atob(base + "===".slice((base.length + 3) % 4));
     const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
     return JSON.parse(new TextDecoder().decode(bytes));
-  }
-
-  function gerarLink() {
-    const d = exportarDados();
-    const compacto = {
-      s: d.subjects.map((m) => [m.name, m.ac1, m.ac2, m.ag, m.af, m.as, m.asAlvo, m.faltas, "", m.limite]),
-      m: d.meta,
-      p: IDS.map((id) => d.pesos[id]),
-    };
-    const url = new URL(location.href);
-    url.hash = `d=${codificar(compacto)}`;
-    return url.toString();
   }
 
   function lerLink() {
@@ -969,13 +979,16 @@
   const logo = document.querySelector(".top .brand");
 
   const PALETAS = {
-    oceano: ["#0057a3", "#00b4d8", "#d8f6ff"],
-    vibe: ["#7b2ff7", "#f107a3", "#ffe0f4"],
-    sunset: ["#ff512f", "#f09819", "#fff1d6"],
-    menta: ["#0f9b6c", "#7ee8a5", "#e3ffef"],
-    noite: ["#0f1020", "#3a3d6b", "#c9ccff"],
+    oceano: ["#00336b", "#0091c9", "#9fe8ff"],
+    vibe: ["#4b1aa8", "#d6168f", "#ffc2ec"],
+    sunset: ["#c2321c", "#f5a524", "#ffe2b0"],
+    menta: ["#05664a", "#3fcf8e", "#c8ffe3"],
+    noite: ["#0b0d1c", "#2d3266", "#b9beff"],
   };
   let paletaAtual = "oceano";
+
+  const FONTE = '"Geist", "Segoe UI", system-ui, sans-serif';
+  const FONTES_IMAGEM = ["700 100px Geist", "600 40px Geist", "500 30px Geist", "400 30px Geist"];
 
   function retangulo(ctx, x, y, w, h, r) {
     ctx.beginPath();
@@ -988,154 +1001,173 @@
     return t;
   }
 
+  function texto(ctx, conteudo, x, y, { peso = 500, tamanho = 30, cor = "#fff", alinhar = "left", espaco = 0 } = {}) {
+    ctx.font = `${peso} ${tamanho}px ${FONTE}`;
+    ctx.fillStyle = cor;
+    ctx.textAlign = alinhar;
+    if ("letterSpacing" in ctx) ctx.letterSpacing = `${espaco}px`;
+    ctx.fillText(conteudo, x, y);
+    if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
+    ctx.textAlign = "left";
+  }
+
+  function pilula(ctx, x, y, conteudo, corPonto) {
+    ctx.font = `600 30px ${FONTE}`;
+    const w = ctx.measureText(conteudo).width + (corPonto ? 74 : 48);
+    ctx.fillStyle = "rgba(255,255,255,0.14)";
+    retangulo(ctx, x, y, w, 60, 30);
+    ctx.fill();
+    if (corPonto) {
+      ctx.fillStyle = corPonto;
+      ctx.beginPath();
+      ctx.arc(x + 32, y + 30, 8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    texto(ctx, conteudo, x + (corPonto ? 52 : 24), y + 40, { peso: 600, tamanho: 30 });
+    return w;
+  }
+
+  const COR_ESTADO = { ok: "#7CFFB2", warn: "#FFD66B", bad: "#FF9C9C" };
+
   function gerarImagem(resultados) {
     const W = 1080;
     const H = 1920;
-    const PAD = 80;
+    const PAD = 84;
     const [c1, c2, destaque] = PALETAS[paletaAtual];
-    const sans = '"Geist", "Segoe UI", system-ui, sans-serif';
-    const mono = '"Geist Mono", Consolas, monospace';
-    const branco = "#ffffff";
-    const suave = "rgba(255,255,255,0.72)";
+    const suave = "rgba(255,255,255,0.7)";
 
     const canvas = document.createElement("canvas");
     canvas.width = W;
     canvas.height = H;
     const ctx = canvas.getContext("2d");
 
-    const g = ctx.createLinearGradient(0, 0, W * 0.4, H);
-    g.addColorStop(0, c1);
-    g.addColorStop(1, c2);
-    ctx.fillStyle = g;
+    const fundo = ctx.createLinearGradient(0, 0, W, H);
+    fundo.addColorStop(0, c1);
+    fundo.addColorStop(1, c2);
+    ctx.fillStyle = fundo;
     ctx.fillRect(0, 0, W, H);
 
-    [[W * 0.95, 180, 520, 0.22], [W * 0.05, H * 0.62, 600, 0.14]].forEach(([x, y, r, a]) => {
-      const brilho = ctx.createRadialGradient(x, y, 0, x, y, r);
-      brilho.addColorStop(0, `rgba(255,255,255,${a})`);
-      brilho.addColorStop(1, "rgba(255,255,255,0)");
-      ctx.fillStyle = brilho;
+    [[W * 1.05, 120, 560, 0.28], [-80, H * 0.55, 620, 0.16], [W * 0.8, H * 1.02, 520, 0.18]].forEach(([x, y, r, a]) => {
+      const luz = ctx.createRadialGradient(x, y, 0, x, y, r);
+      luz.addColorStop(0, `rgba(255,255,255,${a})`);
+      luz.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = luz;
       ctx.fillRect(0, 0, W, H);
     });
 
+    const sombra = ctx.createLinearGradient(0, H * 0.45, 0, H);
+    sombra.addColorStop(0, "rgba(0,0,0,0)");
+    sombra.addColorStop(1, "rgba(0,0,0,0.28)");
+    ctx.fillStyle = sombra;
+    ctx.fillRect(0, 0, W, H);
+
     if (logo?.complete && logo.naturalWidth) {
-      const lw = 190;
+      const lw = 170;
       const lh = (logo.naturalHeight / logo.naturalWidth) * lw;
       ctx.save();
       ctx.filter = "brightness(0) invert(1)";
-      ctx.drawImage(logo, PAD, 96, lw, lh);
+      ctx.drawImage(logo, PAD, 104 - lh / 2, lw, lh);
       ctx.restore();
     }
 
-    const ano = new Date().getFullYear();
-    const semestre = new Date().getMonth() < 6 ? 1 : 2;
-    ctx.textAlign = "right";
-    ctx.fillStyle = suave;
-    ctx.font = `600 30px ${sans}`;
-    ctx.fillText(`${ano}.${semestre}`, W - PAD, 130);
-    ctx.textAlign = "left";
-
-    ctx.fillStyle = destaque;
-    ctx.font = `700 34px ${sans}`;
-    ctx.fillText("MEU SEMESTRE", PAD, 270);
-    ctx.fillStyle = branco;
-    ctx.font = `800 112px ${sans}`;
-    ctx.fillText("Minhas", PAD, 390);
-    ctx.fillText("médias", PAD, 500);
+    const hoje = new Date();
+    const semestre = `${hoje.getFullYear()}.${hoje.getMonth() < 6 ? 1 : 2}`;
+    ctx.font = `600 30px ${FONTE}`;
+    const ws = ctx.measureText(semestre).width + 48;
+    ctx.fillStyle = "rgba(255,255,255,0.14)";
+    retangulo(ctx, W - PAD - ws, 74, ws, 60, 30);
+    ctx.fill();
+    texto(ctx, semestre, W - PAD - ws / 2, 114, { peso: 600, tamanho: 30, alinhar: "center" });
 
     const completas = resultados.filter((r) => r.completa);
-    const geral = completas.length
-      ? completas.reduce((t, r) => t + r.media, 0) / completas.length
-      : null;
+    const geral = completas.length ? completas.reduce((t, r) => t + r.media, 0) / completas.length : null;
 
-    ctx.fillStyle = "rgba(0,0,0,0.18)";
-    retangulo(ctx, PAD, 560, W - PAD * 2, 210, 36);
-    ctx.fill();
+    texto(ctx, "MINHA MÉDIA GERAL", PAD, 300, { peso: 600, tamanho: 30, cor: destaque, espaco: 4 });
+    texto(ctx, geral === null ? "—" : formatar(geral), PAD - 8, 540, { peso: 700, tamanho: 260, espaco: -10 });
 
-    ctx.fillStyle = suave;
-    ctx.font = `600 28px ${sans}`;
-    ctx.fillText("Média geral", PAD + 44, 624);
-    ctx.fillStyle = branco;
-    ctx.font = `700 120px ${mono}`;
-    ctx.fillText(geral === null ? "—" : formatar(geral), PAD + 36, 736);
+    const barraW = W - PAD * 2;
 
     const conta = { ok: 0, warn: 0, bad: 0 };
     resultados.forEach((r) => { if (r.grupo in conta) conta[r.grupo]++; });
     const chips = [
-      [conta.ok, conta.ok === 1 ? "aprovada" : "aprovadas"],
-      [conta.warn, conta.warn === 1 ? "depende da AF" : "dependem da AF"],
-      [conta.bad, "em risco"],
+      [conta.ok, conta.ok === 1 ? "aprovada" : "aprovadas", COR_ESTADO.ok],
+      [conta.warn, conta.warn === 1 ? "depende da AF" : "dependem da AF", COR_ESTADO.warn],
+      [conta.bad, "em risco", COR_ESTADO.bad],
     ].filter(([n]) => n > 0);
-
-    ctx.textAlign = "right";
-    ctx.font = `600 28px ${sans}`;
-    chips.forEach(([n, rotulo], i) => {
-      ctx.fillStyle = i === 0 ? branco : suave;
-      ctx.fillText(`${n} ${rotulo}`, W - PAD - 44, 640 + i * 44);
-    });
-    ctx.textAlign = "left";
+    let xc = PAD;
+    chips.forEach(([n, rotulo, cor]) => { xc += pilula(ctx, xc, 640, `${n} ${rotulo}`, cor) + 14; });
 
     const comNota = (m) => [...IDS, "as"].some((id) => String(m[id]).trim() !== "");
     let itens = resultados.map((r, i) => ({ r, m: estado.materias[i], i }));
     if (itens.some(({ m }) => comNota(m))) itens = itens.filter(({ m }) => comNota(m));
 
-    const topo = 830;
-    const rodape = 150;
+    const topoLista = 830;
+    const fimLista = H - 190;
     const n = itens.length;
-    const espaco = H - topo - rodape;
-    const linha = Math.min(150, espaco / n);
-    const esc = Math.max(0.62, linha / 150);
+    const gap = n > 8 ? 12 : 18;
+    const alturaMax = 190;
+    const altura = Math.min(alturaMax, (fimLista - topoLista - gap * (n - 1)) / n);
+    const esc = Math.max(0.58, altura / alturaMax);
+    const totalLista = n * altura + (n - 1) * gap;
+    const inicio = topoLista + Math.max(0, (fimLista - topoLista - totalLista) / 2);
 
-    itens.forEach(({ r, m, i: original }, i) => {
-      const y = topo + i * linha;
-      const h = linha - 14 * esc;
+    texto(ctx, "MATÉRIAS", PAD, inicio - 34, { peso: 600, tamanho: 26, cor: destaque, espaco: 4 });
+    texto(ctx, `${n} ${n === 1 ? "matéria" : "matérias"}`, W - PAD, inicio - 34, { peso: 500, tamanho: 26, cor: suave, alinhar: "right" });
 
-      ctx.fillStyle = i % 2 ? "rgba(0,0,0,0.10)" : "rgba(0,0,0,0.16)";
-      retangulo(ctx, PAD, y, W - PAD * 2, h, 26 * esc);
+    itens.forEach(({ r, m, i: original }, k) => {
+      const y = inicio + k * (altura + gap);
+      const cor = COR_ESTADO[r.estado] || "rgba(255,255,255,0.55)";
+
+      ctx.fillStyle = "rgba(255,255,255,0.11)";
+      retangulo(ctx, PAD, y, barraW, altura, 30 * esc);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,0.16)";
+      ctx.lineWidth = 2;
+      retangulo(ctx, PAD + 1, y + 1, barraW - 2, altura - 2, 30 * esc);
+      ctx.stroke();
+
+      const xIn = PAD + 40 * esc;
+      const xFim = W - PAD - 40 * esc;
+
+      ctx.font = `700 ${78 * esc}px ${FONTE}`;
+      const media = formatar(r.media);
+      const wMedia = ctx.measureText(media).width;
+      texto(ctx, media, xFim, y + altura * 0.5 + 10 * esc, { peso: 700, tamanho: 78 * esc, alinhar: "right", espaco: -2 });
+      const ySituacao = y + altura * 0.5 + 50 * esc;
+      texto(ctx, r.texto, xFim, ySituacao, { peso: 600, tamanho: 24 * esc, cor: "rgba(255,255,255,0.9)", alinhar: "right" });
+      ctx.font = `600 ${24 * esc}px ${FONTE}`;
+      ctx.fillStyle = cor;
+      ctx.beginPath();
+      ctx.arc(xFim - ctx.measureText(r.texto).width - 16 * esc, ySituacao - 8 * esc, 7 * esc, 0, Math.PI * 2);
       ctx.fill();
 
-      const meio = y + h / 2;
-
-      ctx.fillStyle = destaque;
-      ctx.font = `700 ${40 * esc}px ${mono}`;
-      ctx.fillText(String(i + 1).padStart(2, "0"), PAD + 30, meio + 14 * esc);
-
-      const xNome = PAD + 30 + 78 * esc;
-      ctx.fillStyle = branco;
-      ctx.font = `700 ${36 * esc}px ${sans}`;
-      ctx.fillText(cortarTexto(ctx, nomeDe(m, original), 560 - 60 * (1 - esc)), xNome, meio - 6 * esc);
+      const larguraNome = xFim - xIn - Math.max(wMedia, 220 * esc) - 30;
+      ctx.font = `700 ${44 * esc}px ${FONTE}`;
+      texto(ctx, cortarTexto(ctx, nomeDe(m, original), larguraNome), xIn, y + altura * 0.42, { peso: 700, tamanho: 44 * esc });
 
       const partes = IDS.map((id) => {
         const v = interpretarNota(m[id]);
-        return `${ROTULOS[id]} ${v === null || Number.isNaN(v) ? "—" : formatar1(v)}`;
+        return `${ROTULOS[id]} ${v === null || Number.isNaN(v) ? "–" : formatar1(v)}`;
       });
       const as = interpretarNota(m.as);
       if (as !== null && !Number.isNaN(as)) partes.push(`AS ${formatar1(as)}`);
-      ctx.fillStyle = suave;
-      ctx.font = `500 ${24 * esc}px ${mono}`;
-      ctx.fillText(cortarTexto(ctx, partes.join("  "), 640), xNome, meio + 34 * esc);
+      ctx.font = `500 ${26 * esc}px ${FONTE}`;
+      texto(ctx, cortarTexto(ctx, partes.join("  ·  "), larguraNome), xIn, y + altura * 0.42 + 46 * esc, { peso: 500, tamanho: 26 * esc, cor: suave });
 
-      ctx.textAlign = "right";
-      ctx.fillStyle = branco;
-      ctx.font = `700 ${58 * esc}px ${mono}`;
-      ctx.fillText(formatar(r.media), W - PAD - 30, meio + 12 * esc);
-
-      const selo = { ok: "#7CFFB2", bad: "#FFB4B4", warn: "#FFE08A" }[r.estado];
-      if (selo) {
-        ctx.fillStyle = selo;
-        ctx.beginPath();
-        ctx.arc(W - PAD - 30 - ctx.measureText(formatar(r.media)).width - 22 * esc, meio - 6 * esc, 9 * esc, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.textAlign = "left";
+      const by = y + altura - 22 * esc;
+      const bw = xFim - xIn;
+      ctx.fillStyle = "rgba(255,255,255,0.14)";
+      retangulo(ctx, xIn, by, bw, 6 * esc, 3 * esc);
+      ctx.fill();
+      ctx.fillStyle = cor;
+      retangulo(ctx, xIn, by, Math.max(6, bw * Math.min(1, r.media / 10)), 6 * esc, 3 * esc);
+      ctx.fill();
     });
 
-    ctx.fillStyle = suave;
-    ctx.font = `500 26px ${sans}`;
-    ctx.fillText("Calculadora de média · ferramenta não oficial", PAD, H - 80);
-    const { meta } = lerMeta();
-    ctx.textAlign = "right";
-    ctx.fillText(`Média mínima ${formatar1(meta)}`, W - PAD, H - 80);
-    ctx.textAlign = "left";
+    ctx.fillStyle = "rgba(255,255,255,0.2)";
+    ctx.fillRect(PAD, H - 150, barraW, 2);
+    texto(ctx, "calculadora-media-facens.vercel.app", PAD, H - 92, { peso: 600, tamanho: 30 });
+    texto(ctx, "ferramenta não oficial", W - PAD, H - 92, { peso: 500, tamanho: 26, cor: suave, alinhar: "right" });
 
     return canvas;
   }
@@ -1144,6 +1176,10 @@
   let imagemAtual = null;
 
   async function atualizarPreview() {
+    try {
+      await Promise.all(FONTES_IMAGEM.map((f) => document.fonts.load(f)));
+    } catch {
+    }
     await document.fonts.ready;
     const canvas = gerarImagem(atualizar());
     imagemAtual = await new Promise((ok) => canvas.toBlob(ok, "image/png"));
@@ -1171,9 +1207,6 @@
       p.setAttribute("aria-pressed", String(p.dataset.paleta === paletaAtual)));
     await atualizarPreview();
 
-    $("share-link").value = gerarLink();
-    $("share-copiar").textContent = "Copiar link";
-
     const arquivo = new File([imagemAtual], "minhas-medias.png", { type: "image/png" });
     $("share-nativo").hidden = !(navigator.canShare && navigator.canShare({ files: [arquivo] }));
 
@@ -1188,17 +1221,6 @@
     a.href = $("share-preview").src;
     a.download = "minhas-medias.png";
     a.click();
-  });
-
-  $("share-copiar").addEventListener("click", async () => {
-    const campo = $("share-link");
-    try {
-      await navigator.clipboard.writeText(campo.value);
-    } catch {
-      campo.select();
-      document.execCommand("copy");
-    }
-    $("share-copiar").textContent = "Copiado ✓";
   });
 
   $("share-nativo").addEventListener("click", async () => {
