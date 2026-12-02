@@ -776,12 +776,13 @@
     renderizar();
 
     ultimaRemovida = { materia, indice };
-    mostrarAviso(`"${nome}" removida`);
+    mostrarAviso(`"${nome}" removida`, { desfazer: true });
   }
 
-  function mostrarAviso(mensagem) {
+  function mostrarAviso(mensagem, { desfazer = false } = {}) {
     const aviso = $("aviso");
     $("aviso-texto").textContent = mensagem;
+    $("aviso-desfazer").hidden = !desfazer;
     aviso.hidden = false;
     aviso.classList.remove("saindo");
     clearTimeout(timerAviso);
@@ -2246,9 +2247,154 @@
     mostrarHistorico();
   });
 
+  // ---------- Levar para outro aparelho (QR code e link, sem servidor) ----------
+
+  const QR_URL = "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js";
+  const QR_SRI = "sha256-GK45n4EYK8nekW6cd7GV3yDMWNby1VpisIWimfG/F4A=";
+  let promessaQR = null;
+
+  function carregarQR() {
+    if (window.qrcode) return Promise.resolve(window.qrcode);
+    promessaQR ||= new Promise((ok, erro) => {
+      const s = document.createElement("script");
+      s.src = QR_URL;
+      s.integrity = QR_SRI;
+      s.crossOrigin = "anonymous";
+      s.onload = () => (window.qrcode ? ok(window.qrcode) : erro(new Error("qr")));
+      s.onerror = () => {
+        promessaQR = null;
+        erro(new Error("qr"));
+      };
+      document.head.append(s);
+    });
+    return promessaQR;
+  }
+
+  const paraBase64Url = (bytes) => {
+    let bin = "";
+    bytes.forEach((b) => { bin += String.fromCharCode(b); });
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  };
+
+  const deBase64Url = (texto) => {
+    const base = texto.replace(/-/g, "+").replace(/_/g, "/");
+    return Uint8Array.from(atob(base + "===".slice((base.length + 3) % 4)), (c) => c.charCodeAt(0));
+  };
+
+  async function passarPorStream(bytes, stream) {
+    const resposta = new Response(new Blob([bytes]).stream().pipeThrough(stream));
+    return new Uint8Array(await resposta.arrayBuffer());
+  }
+
+  function pacoteParaLevar() {
+    const d = exportarDados();
+    const hoje = hojeISO();
+    return {
+      v: 1,
+      s: d.subjects.map((m) => [m.name, m.ac1, m.ac2, m.ag, m.af, m.as, m.asAlvo, m.faltas, m.limite]),
+      m: d.meta,
+      p: IDS.map((id) => d.pesos[id]),
+      g: agenda.filter((e) => e.data >= hoje).map((e) => [e.tipo, e.materia, e.data, e.descricao || ""]),
+    };
+  }
+
+  async function gerarLinkLevar() {
+    const json = new TextEncoder().encode(JSON.stringify(pacoteParaLevar()));
+    let codigo;
+    if ("CompressionStream" in window) {
+      codigo = `z${paraBase64Url(await passarPorStream(json, new CompressionStream("deflate-raw")))}`;
+    } else {
+      codigo = `j${paraBase64Url(json)}`;
+    }
+    return `${location.origin}${location.pathname}#t=${codigo}`;
+  }
+
+  async function lerPacoteLevar(codigo) {
+    const tipo = codigo[0];
+    let bytes = deBase64Url(codigo.slice(1));
+    if (tipo === "z") bytes = await passarPorStream(bytes, new DecompressionStream("deflate-raw"));
+    const c = JSON.parse(new TextDecoder().decode(bytes));
+    if (!c || c.v !== 1 || !Array.isArray(c.s)) throw new Error("pacote");
+    const texto = (v) => String(v ?? "").slice(0, 60);
+    return {
+      dados: {
+        subjects: c.s.slice(0, MAX_MATERIAS).map((l) => {
+          const [name, ac1, ac2, ag, af, as, asAlvo, faltas, limite] = l.map(texto);
+          return { name, ac1, ac2, ag, af, as, asAlvo, faltas, limite };
+        }),
+        meta: texto(c.m || "5,0").slice(0, 6),
+        pesos: Array.isArray(c.p) ? Object.fromEntries(IDS.map((id, i) => [id, Number(c.p[i])])) : null,
+        versao: 2,
+      },
+      agenda: Array.isArray(c.g)
+        ? c.g.map(([tipo, materia, data, descricao], k) => ({
+          id: `${Date.now().toString(36)}${k}`,
+          tipo: texto(tipo),
+          materia: texto(materia),
+          data: texto(data),
+          descricao: texto(descricao),
+          criado: Date.now() + k,
+        })).filter(eventoValido)
+        : null,
+    };
+  }
+
+  const dialogoLevar = $("levar-dialog");
+  let linkLevar = "";
+
+  async function abrirLevar() {
+    $("levar-erro").hidden = true;
+    $("levar-qr").innerHTML = "";
+    $("levar-qr").hidden = false;
+    $("levar-copiar").textContent = "Copiar link";
+    $("levar-enviar").hidden = !navigator.share;
+    dialogoLevar.showModal();
+
+    linkLevar = await gerarLinkLevar();
+    try {
+      const qrcode = await carregarQR();
+      const qr = qrcode(0, "L");
+      qr.addData(linkLevar);
+      qr.make();
+      $("levar-qr").innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+    } catch (e) {
+      $("levar-qr").hidden = true;
+      $("levar-erro").hidden = false;
+      $("levar-erro").textContent = String(e?.message || e).includes("overflow")
+        ? "Tem coisa demais para caber num QR code. Use o link abaixo ou o backup em .json."
+        : "Não consegui gerar o QR code agora (precisa de internet na primeira vez). Use o link abaixo.";
+    }
+  }
+
+  $("levar-abrir").addEventListener("click", () => {
+    $("semestres-dialog").close();
+    abrirLevar();
+  });
+  $("levar-rodape").addEventListener("click", abrirLevar);
+  $("levar-fechar").addEventListener("click", () => dialogoLevar.close());
+
+  $("levar-copiar").addEventListener("click", async () => {
+    if (!linkLevar) return;
+    try {
+      await navigator.clipboard.writeText(linkLevar);
+      $("levar-copiar").textContent = "Link copiado ✓";
+    } catch {
+      $("levar-copiar").textContent = "Não deu para copiar";
+    }
+  });
+
+  $("levar-enviar").addEventListener("click", async () => {
+    if (!linkLevar) return;
+    try {
+      await navigator.share({ title: "Minhas notas", text: "Abrir minhas notas na calculadora", url: linkLevar });
+    } catch {
+    }
+  });
+
   aplicarDados(carregarSalvo());
 
   const doLink = lerLink();
+  const codigoLevar = location.hash.match(/^#t=([zj][\w-]+)$/)?.[1] || null;
   history.replaceState(null, "", location.pathname + location.search);
 
   function iniciar() {
@@ -2273,6 +2419,35 @@
       aplicarDados(doLink);
       salvar();
       iniciar();
+    })();
+  }
+
+  if (codigoLevar) {
+    (async () => {
+      let pacote;
+      try {
+        pacote = await lerPacoteLevar(codigoLevar);
+      } catch {
+        mostrarAviso("Esse link de notas está incompleto ou corrompido.");
+        return;
+      }
+      const temAgenda = agenda.length > 0;
+      const ok = (!algumaNota() && !temAgenda) || await confirmar({
+        titulo: "Trazer as notas do outro aparelho?",
+        texto: "As notas e a agenda deste aparelho serão trocadas pelas do link.",
+        acao: "Trazer notas",
+        icone: "link",
+        perigo: false,
+      });
+      if (!ok) return;
+      aplicarDados(pacote.dados);
+      if (pacote.agenda) {
+        agenda = pacote.agenda;
+        salvarAgenda();
+      }
+      salvar();
+      iniciar();
+      mostrarAviso("Notas trazidas do outro aparelho");
     })();
   }
 })();
