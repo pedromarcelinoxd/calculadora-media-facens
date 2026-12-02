@@ -778,8 +778,27 @@ input::placeholder {
   text-transform: uppercase;
 }
 
-.sim-head output {
+.sim-valor {
+  width: 76px;
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--fg);
   font: 600 18px var(--mono);
+  text-align: center;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.sim-valor:hover {
+  border-color: var(--line);
+}
+
+.sim-valor:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .sim input[type="range"] {
@@ -1748,6 +1767,7 @@ input::placeholder {
   }
 
   .meta input,
+  .sim-valor,
   .import-linha input,
   .share-link-row input,
   .peso-campo input[type="text"] {
@@ -3288,4 +3308,67 @@ kbd {
   .ag-quando { grid-area: quando; justify-self: start; }
   .ag-item .icon-btn { grid-area: apagar; }
 
+}
+
+.composicao {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: -10px;
+}
+
+.composicao[hidden] {
+  display: none;
+}
+
+.composicao-item {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  text-align: center;
+}
+
+.composicao-item.sem-peso {
+  visibility: hidden;
+}
+
+.composicao-trilho {
+  position: relative;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--track);
+}
+
+.composicao-trilho i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  border-radius: inherit;
+  background: var(--state);
+  transition: width 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), background 0.2s;
+}
+
+.card:not([data-state="ok"]):not([data-state="warn"]):not([data-state="bad"]) .composicao-trilho i {
+  background: var(--fg);
+  opacity: 0.45;
+}
+
+.composicao-item small {
+  overflow: hidden;
+  color: var(--fg);
+  font: 600 11.5px var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.composicao-item.vazio small {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .composicao-trilho i {
+    transition: none;
+  }
 }

@@ -314,6 +314,14 @@
           `).join("")}
         </div>
 
+        <div class="composicao" data-out="composicao" hidden>
+          ${IDS.map((campo) => `
+            <div class="composicao-item" data-seg="${campo}">
+              <span class="composicao-trilho" aria-hidden="true"><i></i></span>
+              <small></small>
+            </div>`).join("")}
+        </div>
+
         <p class="cenarios" data-out="cenarios" hidden></p>
 
         <div class="faltas">
@@ -328,9 +336,9 @@
         <div class="sim" data-out="sim" hidden>
           <div class="sim-head">
             <label for="sim-${id}">Simular AF</label>
-            <output data-out="sim-valor" for="sim-${id}">0,0</output>
+            <input type="text" inputmode="decimal" class="sim-valor" data-out="sim-valor" data-field="simtexto" aria-label="Nota da AF para simular" autocomplete="off" value="0,00">
           </div>
-          <input type="range" id="sim-${id}" data-field="sim" min="0" max="10" step="0.1" value="0">
+          <input type="range" id="sim-${id}" data-field="sim" min="0" max="10" step="0.01" value="0">
           <p class="sim-result" data-out="sim-result"></p>
         </div>
 
@@ -413,6 +421,8 @@
       card.dataset.state = r.estado;
       card.dataset.grupo = r.grupo;
 
+      atualizarComposicao(card, r);
+
       const cen = out("cenarios");
       cen.hidden = !r.cenarios || r.grupo === "ok";
       if (!cen.hidden) {
@@ -447,7 +457,7 @@
       const sim = out("sim");
       if (r.sim) {
         if (materia.sim === null) {
-          materia.sim = Math.min(10, Math.ceil(r.sim.necessaria * 10) / 10);
+          materia.sim = Math.min(10, Math.ceil(r.sim.necessaria * 100 - 1e-9) / 100);
         }
         const valor = materia.sim;
         const final = r.media + valor * estado.pesos.af;
@@ -458,7 +468,11 @@
         const range = card.querySelector('[data-field="sim"]');
         range.value = valor;
         range.style.setProperty("--pos", `${valor * 10}%`);
-        out("sim-valor").textContent = formatar1(valor);
+        const campoSim = out("sim-valor");
+        if (document.activeElement !== campoSim) {
+          campoSim.value = formatar(valor);
+          campoSim.classList.remove("invalid");
+        }
         out("sim-result").innerHTML =
           `Média final <strong>${formatar(final)}</strong> · ${passa ? "aprovado ✓" : "abaixo da média"}`;
         out("ghost").style.width = `${final * 10}%`;
@@ -507,6 +521,38 @@
     if (!lista.contains(document.activeElement)) organizar();
     return resultados;
   }
+
+  function atualizarComposicao(card, r) {
+    const P = estado.pesos;
+    const caixa = card.querySelector('[data-out="composicao"]');
+    const algumaNota = IDS.some((id) => r.notas[id] !== null);
+    caixa.hidden = !algumaNota || r.invalidas.length > 0;
+    if (caixa.hidden) return;
+
+    const usadaAS = r.as?.usada && r.as.nota !== null ? r.as.usada : null;
+    const partes = [];
+    IDS.forEach((id) => {
+      const item = caixa.querySelector(`[data-seg="${id}"]`);
+      const maximo = 10 * P[id];
+      item.classList.toggle("sem-peso", P[id] <= 0);
+      if (P[id] <= 0) return;
+
+      const nota = id === usadaAS ? r.as.nota : r.notas[id];
+      const vazio = nota === null;
+      item.classList.toggle("vazio", vazio);
+      item.querySelector("i").style.width = `${vazio ? 0 : nota * 10}%`;
+      item.querySelector("small").textContent = vazio
+        ? `até ${formatar(maximo)}`
+        : `+${formatar(nota * P[id])}${id === usadaAS ? " AS" : ""}`;
+      item.title = vazio
+        ? `${ROTULOS[id]}: ainda sem nota, vale até ${formatar(maximo)} pontos`
+        : `${ROTULOS[id]}: ${formatar(nota * P[id])} de ${formatar(maximo)} pontos`;
+      partes.push(item.title);
+    });
+    caixa.setAttribute("role", "group");
+    caixa.setAttribute("aria-label", `Pontos na média: ${partes.join("; ")}`);
+  }
+
 
   const estadosAnteriores = new Map();
   let animarAprovacao = false;
@@ -563,7 +609,14 @@
     organizar();
   });
 
-  lista.addEventListener("focusout", () => {
+  lista.addEventListener("focusout", (e) => {
+    if (e.target.dataset?.field === "simtexto") {
+      const materia = materiaDe(e.target);
+      if (materia?.sim != null) {
+        e.target.value = formatar(materia.sim);
+        e.target.classList.remove("invalid");
+      }
+    }
     setTimeout(() => { if (!lista.contains(document.activeElement)) organizar(); }, 0);
   });
 
@@ -664,11 +717,17 @@
 
     if (campo === "sim") {
       materia.sim = Number(e.target.value);
+    } else if (campo === "simtexto") {
+      const n = interpretarNota(e.target.value);
+      const ok = n !== null && !Number.isNaN(n);
+      e.target.classList.toggle("invalid", !ok && e.target.value.trim() !== "");
+      if (!ok) return;
+      materia.sim = Math.round(n * 100) / 100;
     } else {
       materia[campo] = e.target.value;
       salvar();
     }
-    animarAprovacao = campo !== "sim" && campo !== "name";
+    animarAprovacao = campo !== "sim" && campo !== "simtexto" && campo !== "name";
     atualizar();
     animarAprovacao = false;
   });
