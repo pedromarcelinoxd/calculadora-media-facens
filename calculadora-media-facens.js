@@ -1,6 +1,4 @@
 (() => {
-  // ---------- Configuração ----------
-
   const PESOS_PADRAO = { ac1: 0.15, ac2: 0.30, ag: 0.10, af: 0.45 };
   const IDS = Object.keys(PESOS_PADRAO);
   const ROTULOS = { ac1: "AC1", ac2: "AC2", ag: "AG", af: "AF" };
@@ -40,22 +38,19 @@
     ac2: dados.ac2 ?? "",
     ag: dados.ag ?? "",
     af: dados.af ?? "",
-    as: dados.as ?? "", // Avaliação Substitutiva
-    asAlvo: IDS.includes(dados.asAlvo) ? dados.asAlvo : "auto", // nota que a AS substitui
+    as: dados.as ?? "",
+    asAlvo: IDS.includes(dados.asAlvo) ? dados.asAlvo : "auto",
     faltas: dados.faltas ?? "",
-    limite: dados.limite ?? "", // máximo de faltas da matéria (vazio = padrão)
-    sim: null, // valor do simulador da AF (não é salvo)
+    limite: dados.limite ?? "",
+    sim: null,
   });
 
-  // Máximo de faltas por matéria na Facens (dá para mudar em cada card).
   const LIMITE_FALTAS_PADRAO = 20;
 
   const pesosValidos = (p) =>
     p &&
     IDS.every((id) => Number.isFinite(p[id]) && p[id] >= 0 && p[id] <= 1) &&
     Math.abs(IDS.reduce((t, id) => t + p[id], 0) - 1) < 1e-6;
-
-  // ---------- Estado ----------
 
   const estado = {
     materias: [],
@@ -81,7 +76,7 @@
     try {
       const atual = localStorage.getItem(CHAVE);
       if (atual) return JSON.parse(atual);
-      // Primeira vez nesta versão: aproveita as notas da versão anterior.
+
       const antigo = localStorage.getItem(CHAVE_ANTIGA);
       return antigo ? JSON.parse(antigo) : null;
     } catch {
@@ -102,29 +97,21 @@
     try {
       localStorage.setItem(CHAVE, JSON.stringify(exportarDados()));
     } catch {
-      // Sem armazenamento a calculadora continua funcionando.
     }
   }
 
   const nomeDe = (materia, indice) => materia.name.trim() || `Matéria ${indice + 1}`;
-
-  // ---------- Cálculo ----------
 
   function lerMeta() {
     const meta = interpretarNota(estado.meta);
     return { meta: meta === null || Number.isNaN(meta) ? 6 : meta, invalida: meta === null || Number.isNaN(meta) };
   }
 
-  /**
-   * Avaliação Substitutiva (AS): a nota dela entra no lugar de uma das notas
-   * (a escolhida, ou a que mais ajuda em "auto"). Só vale se for maior que a original.
-   */
   function avaliarAS(materia, notas, media, meta) {
     const P = estado.pesos;
     const nota = interpretarNota(materia.as);
     const alvos = (materia.asAlvo === "auto" ? IDS : [materia.asAlvo]).filter((id) => P[id] > 0);
 
-    // Nota mínima na AS para passar, para cada nota que ela pode substituir.
     const opcoes = alvos.map((id) => {
       const semEla = media - notas[id] * P[id];
       return { id, precisa: Math.max(0, (meta - semEla) / P[id]), maximo: semEla + 10 * P[id] };
@@ -157,7 +144,6 @@
     return resultado;
   }
 
-  /** Calcula média, status e dados do simulador de uma matéria. */
   function avaliar(materia, meta) {
     const P = estado.pesos;
     const notas = {};
@@ -190,7 +176,6 @@
         return { ...base, estado: "ok", grupo: "ok", texto: "Aprovado por nota" };
       }
 
-      // Abaixo da média: entra a AS.
       if (as.invalida) {
         return { ...base, estado: "bad", grupo: "bad", texto: "AS: use nota de 0 a 10" };
       }
@@ -225,10 +210,9 @@
         aviso: `Precisa de ${formatar(as.necessaria)} na AS`,
       };
     }
-    
+
     if (!preenchidas) return r;
 
-    // Notas que ainda faltam: quanto precisa tirar (a mesma nota em todas) para chegar na meta.
     const faltam = IDS.filter((id) => notas[id] === null && P[id] > 0);
     const pesoFalta = faltam.reduce((t, id) => t + P[id], 0);
     const cenarios = { pior: media, melhor: media + 10 * pesoFalta };
@@ -258,7 +242,6 @@
     };
   }
 
-  /** Faltas: até o máximo da matéria (20 por padrão). Sem faltas digitadas, não mostra nada. */
   function avaliarFaltas(materia) {
     const textoFaltas = String(materia.faltas).trim();
     const textoLimite = String(materia.limite ?? "").trim();
@@ -271,7 +254,6 @@
     return { faltas, limite, restam: limite - faltas, estourou: faltas > limite };
   }
 
-  /** Avaliação completa: notas + faltas (reprovar por falta vence tudo). */
   function avaliarMateria(materia, meta) {
     const r = avaliar(materia, meta);
     const f = avaliarFaltas(materia);
@@ -280,8 +262,6 @@
     }
     return { ...r, faltas: f };
   }
-
-  // ---------- Cards ----------
 
   const lista = $("subjects");
 
@@ -403,8 +383,6 @@
     return card ? estado.materias.find((m) => m.id === Number(card.dataset.id)) : null;
   };
 
-  // ---------- Atualização da tela ----------
-
   function atualizar() {
     const { meta, invalida } = lerMeta();
     $("meta").classList.toggle("invalid", invalida);
@@ -417,7 +395,6 @@
 
       const out = (nome) => card.querySelector(`[data-out="${nome}"]`);
 
-      // Comemora quando a matéria passa para "aprovado" por causa de uma nota digitada agora.
       const antes = estadosAnteriores.get(materia.id);
       if (animarAprovacao && antes !== undefined && antes !== "ok" && r.estado === "ok") comemorar(card);
       estadosAnteriores.set(materia.id, r.estado);
@@ -425,7 +402,6 @@
       card.dataset.state = r.estado;
       card.dataset.grupo = r.grupo;
 
-      // Cenários: o pior (zera o que falta) e o melhor (tira 10 em tudo que falta).
       const cen = out("cenarios");
       cen.hidden = !r.cenarios || r.grupo === "ok";
       if (!cen.hidden) {
@@ -433,7 +409,6 @@
           `Zerando o que falta: <strong>${formatar(r.cenarios.pior)}</strong> · Com 10 em tudo: <strong>${formatar(r.cenarios.melhor)}</strong>`;
       }
 
-      // Faltas
       const f = r.faltas;
       card.querySelector('[data-field="faltas"]').classList.toggle("invalid", Boolean(f.invalidaFaltas));
       card.querySelector('[data-field="limite"]').classList.toggle("invalid", Boolean(f.invalidaLimite));
@@ -458,11 +433,9 @@
 
       card.querySelector(".remove").disabled = estado.materias.length <= MIN_MATERIAS;
 
-      // Simulador da AF
       const sim = out("sim");
       if (r.sim) {
         if (materia.sim === null) {
-          // Começa na nota necessária (arredondada para cima), dentro de 0–10.
           materia.sim = Math.min(10, Math.ceil(r.sim.necessaria * 10) / 10);
         }
         const valor = materia.sim;
@@ -485,7 +458,6 @@
         out("ghost").style.width = "0";
       }
 
-      // Avaliação Substitutiva: aparece quando a matéria fecha abaixo da média.
       const caixaAS = out("as");
       const temAS = String(materia.as).trim() !== "";
       const mostrarAS = Boolean(r.as) && (!r.aprovadoSemAS || temAS);
@@ -520,12 +492,10 @@
     atualizarResumo(resultados);
     atualizarAgendaNosCards();
     ultimosResultados = resultados;
-    // Reordenar enquanto alguém digita faria o card "fugir"; espera sair do card.
+
     if (!lista.contains(document.activeElement)) organizar();
     return resultados;
   }
-
-  // ---------- Ordem de prioridade e modo foco ----------
 
   const estadosAnteriores = new Map();
   let animarAprovacao = false;
@@ -540,10 +510,9 @@
     }
   })();
   const salvarPrefs = () => {
-    try { localStorage.setItem(CHAVE_PREFS, JSON.stringify(prefs)); } catch { /* sem armazenamento */ }
+    try { localStorage.setItem(CHAVE_PREFS, JSON.stringify(prefs)); } catch {}
   };
 
-  // Quanto menor, mais acima: em risco, depende da AF, em andamento, vazia, aprovada.
   const PESO_GRUPO = { bad: 0, warn: 1, andamento: 2, vazia: 3, ok: 4 };
 
   function organizar() {
@@ -583,12 +552,9 @@
     organizar();
   });
 
-  // Saiu de um card: agora pode reorganizar.
   lista.addEventListener("focusout", () => {
     setTimeout(() => { if (!lista.contains(document.activeElement)) organizar(); }, 0);
   });
-
-  // ---------- Comemoração ao aprovar ----------
 
   const CORES_CONFETE = ["#22a45d", "#0057a3", "#00a9d6", "#e0961a", "#7ee8a5"];
 
@@ -612,11 +578,8 @@
     setTimeout(() => camada.remove(), 1000);
   }
 
-  // ---------- Atalhos de teclado ----------
-
   const CAMPOS_NOTA = new Set([...IDS, "as"]);
 
-  /** Campos de texto na ordem em que aparecem na tela (respeita a ordem de prioridade). */
   function camposEmOrdem() {
     return [...lista.querySelectorAll(".card:not([hidden])")]
       .map((card, i) => ({ card, i, ordem: Number(card.style.order || 0) }))
@@ -648,8 +611,6 @@
       e.target.dispatchEvent(new Event("input", { bubbles: true }));
     }
   });
-
-  // ---------- Resumo do semestre ----------
 
   const ROTULOS_RESUMO = {
     ok: ["aprovada", "aprovadas"],
@@ -684,8 +645,6 @@
       detalhe.textContent = "Complete as 4 notas de uma matéria";
     }
   }
-
-  // ---------- Eventos dos cards ----------
 
   lista.addEventListener("input", (e) => {
     const campo = e.target.dataset.field;
@@ -754,8 +713,6 @@
     renderizar();
   }
 
-  // ---------- Pop-up de confirmação ----------
-
   const ICONES = {
     lixeira: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
     apagar: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/>',
@@ -763,7 +720,6 @@
     importar: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
   };
 
-  /** Pop-up de confirmação no estilo do site. Resolve true se o usuário confirmar. */
   function confirmar({ titulo, texto, acao = "Confirmar", icone = "lixeira", perigo = true }) {
     const d = $("confirm-dialog");
     $("confirm-titulo").textContent = titulo;
@@ -785,8 +741,6 @@
 
   $("confirm-cancelar").addEventListener("click", () => $("confirm-dialog").close("cancelar"));
   $("confirm-ok").addEventListener("click", () => $("confirm-dialog").close("ok"));
-
-  // ---------- Barra superior ----------
 
   $("meta").addEventListener("input", (e) => {
     estado.meta = e.target.value;
@@ -817,8 +771,6 @@
     renderizar();
     lista.querySelector('[data-field="ac1"]')?.focus();
   });
-
-  // ---------- Pop-up de pesos ----------
 
   function mostrarPesos() {
     document.querySelectorAll("[data-peso]").forEach((el) => {
@@ -871,7 +823,6 @@
     validarPesos();
   }
 
-  // Link do arquivo da Facens: enquanto o href for "#", aparece como "Link em breve".
   const linkFacens = $("link-facens");
   const href = linkFacens.getAttribute("href") || "";
   if (href === "" || href === "#") {
@@ -903,14 +854,11 @@
     atualizar();
   });
 
-  // Fechar qualquer pop-up clicando fora da caixa.
   document.querySelectorAll("dialog").forEach((d) => {
     d.addEventListener("click", (e) => {
       if (e.target === d) d.close();
     });
   });
-
-  // ---------- Compartilhar: link ----------
 
   function codificar(dados) {
     const bytes = new TextEncoder().encode(JSON.stringify(dados));
@@ -946,7 +894,6 @@
       if (!Array.isArray(c.s)) return null;
       return {
         subjects: c.s.map((linha) => {
-          // posição 8 era o total de aulas (versão antiga); o máximo de faltas fica na 9
           const [name, ac1, ac2, ag, af, as, asAlvo, faltas, , limite] = linha.map((v) => String(v ?? "").slice(0, 50));
           return { name, ac1, ac2, ag, af, as, asAlvo, faltas, limite };
         }),
@@ -958,11 +905,8 @@
     }
   }
 
-  // ---------- Compartilhar: imagem estilo "stories" (1080×1920) ----------
-
   const logo = document.querySelector(".top .brand");
 
-  // Paletas da imagem: [cor de cima, cor de baixo, cor de destaque]
   const PALETAS = {
     oceano: ["#0057a3", "#00b4d8", "#d8f6ff"],
     vibe: ["#7b2ff7", "#f107a3", "#ffe0f4"],
@@ -998,7 +942,6 @@
     canvas.height = H;
     const ctx = canvas.getContext("2d");
 
-    // Fundo em degradê + brilhos
     const g = ctx.createLinearGradient(0, 0, W * 0.4, H);
     g.addColorStop(0, c1);
     g.addColorStop(1, c2);
@@ -1013,7 +956,6 @@
       ctx.fillRect(0, 0, W, H);
     });
 
-    // Logo (branco)
     if (logo?.complete && logo.naturalWidth) {
       const lw = 190;
       const lh = (logo.naturalHeight / logo.naturalWidth) * lw;
@@ -1031,7 +973,6 @@
     ctx.fillText(`${ano}.${semestre}`, W - PAD, 130);
     ctx.textAlign = "left";
 
-    // Título
     ctx.fillStyle = destaque;
     ctx.font = `700 34px ${sans}`;
     ctx.fillText("MEU SEMESTRE", PAD, 270);
@@ -1040,7 +981,6 @@
     ctx.fillText("Minhas", PAD, 390);
     ctx.fillText("médias", PAD, 500);
 
-    // Média geral
     const completas = resultados.filter((r) => r.completa);
     const geral = completas.length
       ? completas.reduce((t, r) => t + r.media, 0) / completas.length
@@ -1073,8 +1013,6 @@
     });
     ctx.textAlign = "left";
 
-    // Lista de matérias
-    // Só entram matérias com alguma nota (se nenhuma tiver, mostra todas).
     const comNota = (m) => [...IDS, "as"].some((id) => String(m[id]).trim() !== "");
     let itens = resultados.map((r, i) => ({ r, m: estado.materias[i], i }));
     if (itens.some(({ m }) => comNota(m))) itens = itens.filter(({ m }) => comNota(m));
@@ -1084,7 +1022,7 @@
     const n = itens.length;
     const espaco = H - topo - rodape;
     const linha = Math.min(150, espaco / n);
-    const esc = Math.max(0.62, linha / 150); // escala das fontes quando há muitas matérias
+    const esc = Math.max(0.62, linha / 150);
 
     itens.forEach(({ r, m, i: original }, i) => {
       const y = topo + i * linha;
@@ -1096,18 +1034,15 @@
 
       const meio = y + h / 2;
 
-      // Posição
       ctx.fillStyle = destaque;
       ctx.font = `700 ${40 * esc}px ${mono}`;
       ctx.fillText(String(i + 1).padStart(2, "0"), PAD + 30, meio + 14 * esc);
 
-      // Nome
       const xNome = PAD + 30 + 78 * esc;
       ctx.fillStyle = branco;
       ctx.font = `700 ${36 * esc}px ${sans}`;
       ctx.fillText(cortarTexto(ctx, nomeDe(m, original), 560 - 60 * (1 - esc)), xNome, meio - 6 * esc);
 
-      // Notas
       const partes = IDS.map((id) => {
         const v = interpretarNota(m[id]);
         return `${ROTULOS[id]} ${v === null || Number.isNaN(v) ? "—" : formatar1(v)}`;
@@ -1118,7 +1053,6 @@
       ctx.font = `500 ${24 * esc}px ${mono}`;
       ctx.fillText(cortarTexto(ctx, partes.join("  "), 640), xNome, meio + 34 * esc);
 
-      // Média + selo
       ctx.textAlign = "right";
       ctx.fillStyle = branco;
       ctx.font = `700 ${58 * esc}px ${mono}`;
@@ -1134,7 +1068,6 @@
       ctx.textAlign = "left";
     });
 
-    // Rodapé
     ctx.fillStyle = suave;
     ctx.font = `500 26px ${sans}`;
     ctx.fillText("Calculadora de média · ferramenta não oficial", PAD, H - 80);
@@ -1145,8 +1078,6 @@
 
     return canvas;
   }
-
-  // ---------- Pop-up de compartilhar ----------
 
   const dialogoShare = $("share-dialog");
   let imagemAtual = null;
@@ -1214,11 +1145,8 @@
     try {
       await navigator.share({ files: [arquivo], title: "Minhas médias" });
     } catch {
-      // Usuário cancelou.
     }
   });
-
-  // ---------- Importar notas de um print (OCR no próprio navegador) ----------
 
   const TESSERACT_URL = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
   const dialogoImport = $("import-dialog");
@@ -1235,9 +1163,8 @@
     });
   }
 
-  // Números como o OCR costuma ler: "7,5", "7.5", "80" (= 8,0), "100" (= 10,0)
   const RE_NOTA = /(?<![\d,.])(\d{1,3}(?:[.,]\d{1,2})?)(?![\d])/g;
-  // Rótulos como o OCR costuma ler: "AC1", "AC 1", "ACI", "AC2", "AG", "AF", "AS"
+
   const RE_ROTULO = /\b(A\s?C\s?[1Il|]|A\s?C\s?2|A\s?G|A\s?F|A\s?S)\b[\s:;\-'"’`.]*(\d{1,3}(?:[.,]\d{1,2})?|-|—)?/gi;
 
   function rotuloParaCampo(r) {
@@ -1245,7 +1172,6 @@
     return { AC1: "ac1", AC2: "ac2", AG: "ag", AF: "af", AS: "as" }[t] || null;
   }
 
-  /** Corrige erros comuns do OCR: "80" → "8,0", "100" → "10,0". Devolve "" se não for nota válida. */
   function normalizarNota(valor) {
     let t = String(valor).replace(/[^\d,.]/g, "").replace(".", ",");
     if (!t) return "";
@@ -1264,21 +1190,20 @@
     const t = linha.replace(RE_ROTULO, "").trim();
     const letras = (t.match(/[A-Za-zÀ-ÿ]/g) || []).length;
     const digitos = (t.match(/\d/g) || []).length;
-    // Aceita nomes curtos como "UPX", mas exige que a linha seja quase só letras.
+
     return letras >= 2 && digitos <= 2 && letras / t.replace(/\s/g, "").length >= 0.7 &&
       !PALAVRAS_IGNORADAS.test(t);
   };
 
   const limparNome = (t) =>
     t
-      // Algarismos romanos lidos como "|", "!" ou "l": "Cálculo |!" → "Cálculo II"
+
       .replace(/(\s)([|!lI]{1,3})\s*$/, (_, espaco, r) => espaco + r.replace(/[|!l]/g, "I"))
       .replace(/[|_•·*>«»]+/g, " ")
       .replace(/\s{2,}/g, " ")
       .trim()
       .slice(0, 50);
 
-  /** Transforma o texto lido do print em matérias com notas. */
   function interpretarTexto(texto) {
     const linhas = texto.split(/\n+/).map((l) => l.trim()).filter(Boolean);
     const materias = [];
@@ -1290,7 +1215,6 @@
     };
 
     linhas.forEach((linha) => {
-      // Caso 1: linha com rótulos ("AC1: 7,5  AC2: 8,0  AG: 9  AF: —")
       const rotulos = [...linha.matchAll(RE_ROTULO)];
       if (rotulos.length) {
         const antes = linha.slice(0, rotulos[0].index).trim();
@@ -1303,7 +1227,6 @@
         return;
       }
 
-      // Caso 2: linha de tabela ("Cálculo I   7,0  6,5  8,0  5,5")
       const numeros = [...linha.matchAll(RE_NOTA)]
         .map((n) => ({ ...n, nota: normalizarNota(n[1]) }))
         .filter((n) => n.nota !== "");
@@ -1318,22 +1241,15 @@
         return;
       }
 
-      // Caso 3: só o nome da matéria
       if (ehNome(linha)) nova(linha);
     });
 
-    // Fica só com o que parece matéria (tem pelo menos uma nota)
     return materias
       .filter((m) => [...IDS, "as"].some((id) => m[id] !== ""))
       .slice(0, MAX_MATERIAS);
   }
 
-  // ----- Leitura por colunas (formato do app da Facens) -----
-  // Cada matéria aparece como: nome, depois uma linha de rótulos
-  // (AC1 AC2 AF Sub AG Média) e logo abaixo a linha de valores.
-  // Usamos a posição horizontal de cada valor para saber a coluna dele.
-
-  const ORDEM_APP = ["ac1", "ac2", "af", "as", "ag", null]; // null = coluna "Média" (ignorada)
+  const ORDEM_APP = ["ac1", "ac2", "af", "as", "ag", null];
 
   function campoDoRotulo(texto) {
     const t = texto.toUpperCase().replace(/[^A-ZÉ0-9]/g, "");
@@ -1343,8 +1259,8 @@
     if (/^AF/.test(t)) return "af";
     if (/^AG/.test(t)) return "ag";
     if (/^AC2/.test(t)) return "ac2";
-    if (/^AC/.test(t)) return "ac1"; // "AC1", "ACI", "AC]"...
-    return undefined; // não reconhecido
+    if (/^AC/.test(t)) return "ac1";
+    return undefined;
   }
 
   const ehLinhaDeRotulos = (palavras) =>
@@ -1352,7 +1268,6 @@
     palavras.filter((p) => campoDoRotulo(p.text) !== undefined).length >= 2 &&
     !palavras.some((p) => /\d[,.]\d/.test(p.text));
 
-  /** Valor de uma célula: "7,25", "10", "o)"/"O" (zero lido errado), "-" (vazio). */
   function valorDaCelula(texto) {
     const t = texto.trim();
     if (/^[-–—~_]+$/.test(t)) return "";
@@ -1367,7 +1282,7 @@
 
     const materias = [];
     let atual = null;
-    let colunas = null; // [{ campo, x }]
+    let colunas = null;
 
     const centro = (w) => (w.bbox.x0 + w.bbox.x1) / 2;
 
@@ -1376,13 +1291,12 @@
         const ordenadas = [...palavras].sort((a, b) => centro(a) - centro(b));
         colunas = ordenadas.map((p, i) => {
           const lido = campoDoRotulo(p.text);
-          // Rótulo ilegível: deduz pela ordem padrão do app.
+
           return { campo: lido === undefined ? ORDEM_APP[i] ?? null : lido, x: centro(p) };
         });
         return;
       }
 
-      // Linha de valores logo depois dos rótulos
       if (colunas && atual) {
         const valores = palavras.map((p) => ({ v: valorDaCelula(p.text), bruto: p.text, x: centro(p) }));
         const pareceValores = valores.filter((v) => v.v !== "" || /^[-–—~_]+$/.test(v.bruto)).length >= Math.min(2, palavras.length);
@@ -1408,7 +1322,6 @@
       .slice(0, MAX_MATERIAS);
   }
 
-  // Ordem igual à do app da Facens
   const CAMPOS_IMPORT = ["ac1", "ac2", "af", "as", "ag"];
   const ROTULO_IMPORT = { ...ROTULOS, as: "Sub" };
 
@@ -1456,13 +1369,11 @@
     dialogoImport.dataset.etapa = etapa;
   }
 
-  /** Abre a imagem de um jeito que funciona em todos os navegadores (inclusive Safari do iPhone). */
   async function abrirImagem(arquivo) {
     if (window.createImageBitmap) {
       try {
         return await createImageBitmap(arquivo);
       } catch {
-        // Alguns celulares não suportam; tenta pelo <img> abaixo.
       }
     }
     const url = URL.createObjectURL(arquivo);
@@ -1479,12 +1390,6 @@
   const larguraDe = (img) => img.naturalWidth || img.width;
   const alturaDe = (img) => img.naturalHeight || img.height;
 
-  /**
-   * Prepara o print para o OCR: ajusta o tamanho (sem passar do que a memória do
-   * celular aguenta), passa para tons de cinza, aumenta o contraste e, se o print
-   * for do tema escuro, inverte as cores. Feito pixel a pixel porque o Safari
-   * não suporta filtros no canvas.
-   */
   async function prepararImagem(arquivo, maxPixels = 4_000_000) {
     const img = await abrirImagem(arquivo);
     const w = larguraDe(img);
@@ -1524,7 +1429,6 @@
   const mensagemDoErro = (erro) => String(erro?.message || erro || "");
 
   async function lerImagem(arquivo) {
-    // Alguns celulares mandam o arquivo sem tipo; só recusa se for claramente outra coisa.
     if (!arquivo || (arquivo.type && !arquivo.type.startsWith("image/"))) return;
     etapaImport("lendo");
     $("import-progresso").style.setProperty("--p", "0%");
@@ -1560,13 +1464,11 @@
       try {
         ({ data } = await worker.recognize(await prepararImagem(arquivo)));
       } catch {
-        // Celular com pouca memória: tenta de novo com a imagem menor.
         $("import-status").textContent = "Tentando de novo com a imagem menor…";
         ({ data } = await worker.recognize(await prepararImagem(arquivo, 1_500_000)));
       }
 
-      window.__textoOCR = data.text; // útil para ajustar a leitura (veja no console)
-      // Primeiro tenta o layout em colunas do app; se não achar nada, usa a leitura por texto.
+
       importadas = interpretarColunas(data);
       if (!importadas.length) importadas = interpretarTexto(data.text);
       etapaImport("revisar");
@@ -1591,7 +1493,6 @@
   }
 
   $("import").addEventListener("click", () => {
-    // Na primeira vez, mostra o tutorial antes.
     if (!prefs.tutorialVisto) {
       abrirTutorial({ depois: "importar" });
       return;
@@ -1599,12 +1500,10 @@
     abrirImport();
   });
 
-  // ---------- Tutorial do print ----------
-
   const dialogoTutorial = $("tutorial-dialog");
   const TOTAL_PASSOS = 4;
   let passoTutorial = 1;
-  let tutorialDepois = null; // "importar": ao terminar, abre o pop-up de importar
+  let tutorialDepois = null;
 
   function irParaPasso(n) {
     passoTutorial = Math.min(TOTAL_PASSOS, Math.max(1, n));
@@ -1649,7 +1548,6 @@
   dialogoTutorial.querySelectorAll("[data-ir]").forEach((b) =>
     b.addEventListener("click", () => irParaPasso(Number(b.dataset.ir))));
 
-  // Setas do teclado e deslizar o dedo trocam de passo.
   dialogoTutorial.addEventListener("keydown", (e) => {
     if (e.key === "ArrowRight") irParaPasso(passoTutorial + 1);
     if (e.key === "ArrowLeft") irParaPasso(passoTutorial - 1);
@@ -1663,7 +1561,6 @@
     if (Math.abs(dx) > 50) irParaPasso(passoTutorial + (dx < 0 ? 1 : -1));
   });
 
-  // Fechou de qualquer jeito (X, Esc, fora, ou terminou): marca como visto e volta para o importar.
   dialogoTutorial.addEventListener("close", () => {
     prefs.tutorialVisto = true;
     salvarPrefs();
@@ -1688,7 +1585,6 @@
     lerImagem(e.dataTransfer.files[0]);
   });
 
-  // Colar o print com Ctrl+V enquanto o pop-up está aberto
   document.addEventListener("paste", (e) => {
     if (!dialogoImport.open || dialogoImport.dataset.etapa !== "inicio") return;
     const item = [...(e.clipboardData?.items || [])].find((i) => i.type.startsWith("image/"));
@@ -1719,8 +1615,6 @@
     document.querySelector(".resumo").scrollIntoView({ behavior: "smooth", block: "start" });
   });
 
-  // ---------- Tema ----------
-
   const corTema = { light: "#e6e9ee", dark: "#0b0e13" };
   function aplicarTema(tema) {
     raiz.dataset.theme = tema;
@@ -1734,14 +1628,10 @@
     aplicarTema(e.matches ? "dark" : "light");
   });
 
-  // ---------- Barra superior no celular: linha embaixo quando rola ----------
-
   const appbar = document.querySelector(".appbar");
   const marcarRolagem = () => appbar.classList.toggle("rolou", scrollY > 8);
   addEventListener("scroll", marcarRolagem, { passive: true });
   marcarRolagem();
-
-  // ---------- Agenda: provas, avaliações e apresentações ----------
 
   const CHAVE_AGENDA = "calc-media-facens-agenda";
 
@@ -1772,7 +1662,6 @@
   const diaMes = (data) => `${String(data.getDate()).padStart(2, "0")}/${String(data.getMonth() + 1).padStart(2, "0")}`;
   const maiuscula = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
-  /** Domingo de Páscoa (algoritmo de Meeus/Jones/Butcher). */
   function pascoa(ano) {
     const a = ano % 19, b = Math.floor(ano / 100), c = ano % 100;
     const d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
@@ -1786,7 +1675,6 @@
 
   const cacheFeriados = new Map();
 
-  /** Feriados nacionais, mais Carnaval e Corpus Christi (sem aula na maioria das faculdades). */
   function feriadosDoAno(ano) {
     if (cacheFeriados.has(ano)) return cacheFeriados.get(ano);
     const p = pascoa(ano);
@@ -1814,7 +1702,6 @@
   const fimDeSemana = (data) => data.getDay() === 0 || data.getDay() === 6;
   const diaUtil = (data) => !fimDeSemana(data) && !feriado(data);
 
-  /** Dias úteis de amanhã até a data (inclusive). Hoje = 0; passado = -1. */
   function diasUteisAte(iso) {
     const alvo = doISO(iso);
     const hoje = doISO(hojeISO());
@@ -1825,7 +1712,6 @@
     return n;
   }
 
-  /** Texto curto: "hoje", "amanhã", "em 4 dias úteis". */
   function quandoTexto(iso) {
     const corridos = Math.round((doISO(iso) - doISO(hojeISO())) / 86400000);
     if (corridos < 0) return "já passou";
@@ -1856,7 +1742,7 @@
   })();
 
   function salvarAgenda() {
-    try { localStorage.setItem(CHAVE_AGENDA, JSON.stringify(agenda)); } catch { /* sem armazenamento */ }
+    try { localStorage.setItem(CHAVE_AGENDA, JSON.stringify(agenda)); } catch {}
   }
 
   const ordenarAgenda = () => agenda.sort((a, b) => a.data.localeCompare(b.data) || (a.criado || 0) - (b.criado || 0));
@@ -1869,7 +1755,6 @@
 
   const ICONE_CALENDARIO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
 
-  // Linha "AF amanhã · qui, 12/12" em cada card e "Próxima: ..." no resumo.
   function atualizarAgendaNosCards() {
     const proximos = proximosEventos();
     estado.materias.forEach((m, i) => {
@@ -1893,8 +1778,6 @@
       prox.innerHTML = `${ICONE_CALENDARIO}<span>Próxima: <b>${escaparHTML(tituloEvento(primeiro))}</b> ${quandoTexto(primeiro.data)}</span>`;
     }
   }
-
-  // ---------- Pop-up da agenda ----------
 
   const dialogoAgenda = $("agenda-dialog");
   let mesVisivel = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
@@ -1948,7 +1831,7 @@
 
     for (let i = 0; i < 42; i++) {
       const d = somarDias(inicio, i);
-      if (i % 7 === 0 && i > 0 && d.getMonth() !== mes) break; // sem semana extra vazia
+      if (i % 7 === 0 && i > 0 && d.getMonth() !== mes) break;
       const iso = paraISO(d);
       const f = feriado(d);
       const eventos = porDia.get(iso) || [];
@@ -2082,8 +1965,6 @@
     atualizarAgendaNosCards();
   });
 
-  // ---------- Histórico de semestres ----------
-
   const CHAVE_HISTORICO = "calc-media-facens-historico";
 
   function carregarHistorico() {
@@ -2103,7 +1984,7 @@
   let historico = carregarHistorico();
 
   function salvarHistorico() {
-    try { localStorage.setItem(CHAVE_HISTORICO, JSON.stringify(historico)); } catch { /* sem armazenamento */ }
+    try { localStorage.setItem(CHAVE_HISTORICO, JSON.stringify(historico)); } catch {}
   }
 
   const semestreSugerido = () => {
@@ -2165,7 +2046,6 @@
   });
   $("semestres-fechar").addEventListener("click", () => $("semestres-dialog").close());
 
-  /** Abre o pop-up de confirmação por cima do de semestres e volta para ele depois. */
   async function confirmarDentro(opcoes) {
     const d = $("semestres-dialog");
     d.close();
@@ -2224,8 +2104,6 @@
     mostrarHistorico();
   });
 
-  // ---------- Backup (.json) ----------
-
   $("backup-exportar").addEventListener("click", () => {
     const dados = {
       app: "calculadora-media-facens",
@@ -2283,11 +2161,8 @@
     mostrarHistorico();
   });
 
-  // ---------- Início ----------
-
   aplicarDados(carregarSalvo());
 
-  // Abriu um link compartilhado? Carrega as notas dele.
   const doLink = lerLink();
   history.replaceState(null, "", location.pathname + location.search);
 

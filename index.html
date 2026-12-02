@@ -2,6 +2,8 @@
 <html lang="pt-BR">
   <head>
     <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-3aOI9tkPdoY8x5NaNOU7i9msYm3bZmJZga5dLTWVmKc=' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; worker-src 'self' blob: https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net blob: data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="description" content="Calcule sua média da Facens, veja quanto precisa na AF e importe as notas por print.">
     <meta name="theme-color" content="#e6e9ee">
@@ -21,11 +23,7 @@
       rel="stylesheet"
     >
     <link rel="stylesheet" href="calculadora-media-facens.css?v=17">
-    <script>
-      // Abre sempre no tema do sistema, antes de desenhar a página (sem piscar).
-      document.documentElement.dataset.theme =
-        matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-    </script>
+    <script>document.documentElement.dataset.theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";</script>
   </head>
 
   <body>
@@ -316,7 +314,6 @@
 
         <div class="pesos-total" id="pesos-total">Total: 100%</div>
 
-        <!-- Troque o "#" abaixo pelo link do arquivo da Facens com os pesos. -->
         <a
           class="doc-link"
           id="link-facens"
@@ -496,7 +493,6 @@
           </button>
         </div>
 
-        <!-- Etapa 1: escolher o print -->
         <div class="import-etapa" data-para="inicio">
           <p class="sub">
             Tire um print da tela de notas do app e envie aqui. A leitura é feita
@@ -525,7 +521,6 @@
           </button>
         </div>
 
-        <!-- Etapa 2: lendo -->
         <div class="import-etapa" data-para="lendo">
           <div class="import-lendo">
             <img id="import-thumb" class="import-thumb" alt="">
@@ -536,7 +531,6 @@
           </div>
         </div>
 
-        <!-- Etapa 3: conferir -->
         <div class="import-etapa" data-para="revisar">
           <p class="sub">Confira o que foi lido e corrija se precisar antes de preencher.</p>
           <div id="import-revisao"></div>
