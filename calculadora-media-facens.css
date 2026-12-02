@@ -1588,7 +1588,8 @@ input::placeholder {
   order: 2;
 }
 
-.footer-links a {
+.footer-links a,
+.footer-links button {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -1603,7 +1604,8 @@ input::placeholder {
   transition: border-color 0.15s, background 0.15s, color 0.15s;
 }
 
-.footer-links a:hover {
+.footer-links a:hover,
+.footer-links button:hover {
   border-color: var(--accent);
   background: var(--accent-soft);
   color: var(--accent);
@@ -3409,4 +3411,55 @@ kbd {
   .aviso {
     animation: none;
   }
+}
+
+.footer-links button {
+  background: transparent;
+  font-family: var(--sans);
+}
+
+.dialog-levar {
+  width: min(420px, calc(100vw - 32px));
+}
+
+.levar-qr {
+  justify-self: center;
+  width: min(280px, 100%);
+  aspect-ratio: 1;
+  padding: 12px;
+  border-radius: 16px;
+  background: #fff;
+}
+
+.levar-qr:empty {
+  background: var(--field);
+}
+
+.levar-qr[hidden] {
+  display: none;
+}
+
+.levar-qr svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.levar-erro {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--warn-soft);
+  color: var(--fg);
+  font-size: 13.5px;
+}
+
+.levar-acoes button {
+  flex: 1;
+}
+
+.levar-nota {
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.45;
 }
