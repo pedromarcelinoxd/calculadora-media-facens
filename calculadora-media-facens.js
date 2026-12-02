@@ -54,7 +54,7 @@
 
   const estado = {
     materias: [],
-    meta: "6,0",
+    meta: "5,0",
     pesos: { ...PESOS_PADRAO },
   };
 
@@ -68,14 +68,18 @@
       estado.materias = Array.from({ length: MATERIAS_INICIAIS }, () => novaMateria());
     }
 
-    estado.meta = typeof dados?.meta === "string" ? dados.meta : "6,0";
+    estado.meta = typeof dados?.meta === "string" ? dados.meta : "5,0";
     estado.pesos = pesosValidos(dados?.pesos) ? { ...dados.pesos } : { ...PESOS_PADRAO };
   }
 
   function carregarSalvo() {
     try {
       const atual = localStorage.getItem(CHAVE);
-      if (atual) return JSON.parse(atual);
+      if (atual) {
+        const dados = JSON.parse(atual);
+        if (dados && !dados.versao && dados.meta === "6,0") dados.meta = "5,0";
+        return dados;
+      }
 
       const antigo = localStorage.getItem(CHAVE_ANTIGA);
       return antigo ? JSON.parse(antigo) : null;
@@ -90,6 +94,7 @@
         ({ name, ac1, ac2, ag, af, as, asAlvo, faltas, limite })),
       meta: estado.meta,
       pesos: estado.pesos,
+      versao: 2,
     };
   }
 
@@ -104,7 +109,7 @@
 
   function lerMeta() {
     const meta = interpretarNota(estado.meta);
-    return { meta: meta === null || Number.isNaN(meta) ? 6 : meta, invalida: meta === null || Number.isNaN(meta) };
+    return { meta: meta === null || Number.isNaN(meta) ? 5 : meta, invalida: meta === null || Number.isNaN(meta) };
   }
 
   function avaliarAS(materia, notas, media, meta) {
@@ -829,15 +834,6 @@
     validarPesos();
   }
 
-  const linkFacens = $("link-facens");
-  const href = linkFacens.getAttribute("href") || "";
-  if (href === "" || href === "#") {
-    linkFacens.setAttribute("aria-disabled", "true");
-    linkFacens.addEventListener("click", (e) => e.preventDefault());
-  } else {
-    $("link-facens-aviso").textContent = "";
-  }
-
   $("open-pesos").addEventListener("click", () => {
     preencherPesos(estado.pesos);
     dialogoPesos.showModal();
@@ -903,7 +899,7 @@
           const [name, ac1, ac2, ag, af, as, asAlvo, faltas, , limite] = linha.map((v) => String(v ?? "").slice(0, 50));
           return { name, ac1, ac2, ag, af, as, asAlvo, faltas, limite };
         }),
-        meta: String(c.m ?? "6,0").slice(0, 6),
+        meta: String(c.m ?? "5,0").slice(0, 6),
         pesos: Array.isArray(c.p) ? Object.fromEntries(IDS.map((id, i) => [id, Number(c.p[i])])) : null,
       };
     } catch {
@@ -1692,6 +1688,8 @@
       [new Date(ano, 3, 21), "Tiradentes"],
       [new Date(ano, 4, 1), "Dia do Trabalho"],
       [somarDias(p, 60), "Corpus Christi"],
+      [new Date(ano, 6, 9), "Revolução Constitucionalista"],
+      [new Date(ano, 7, 15), "Aniversário de Sorocaba e Nossa Senhora da Ponte"],
       [new Date(ano, 8, 7), "Independência"],
       [new Date(ano, 9, 12), "Nossa Senhora Aparecida"],
       [new Date(ano, 10, 2), "Finados"],

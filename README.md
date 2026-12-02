@@ -1,5 +1,7 @@
 # Calculadora de Média Facens
 
+Site: [calculadora-media-facens.vercel.app](https://calculadora-media-facens.vercel.app)
+
 Fiz essa calculadora porque todo fim de semestre era a mesma coisa: abrir o app da
 Facens, pegar as notas, jogar numa conta no papel (ou no WhatsApp com alguém da
 sala) pra descobrir quanto eu precisava tirar na AF. Cansei e resolvi fazer um site
@@ -26,6 +28,10 @@ manda suas notas pra lugar nenhum.
 - **Compartilhar** suas médias numa imagem no formato de story, com 5 cores pra
   escolher. Também dá pra gerar um link com as notas pra mandar pra alguém.
 - **Mudar os pesos** se alguma matéria usar uma conta diferente.
+- **Controlar as faltas** de cada matéria (o limite padrão é 20).
+- **Marcar provas, AFs e apresentações** numa agenda que conta os dias úteis até
+  cada uma, já descontando os feriados nacionais e os de Sorocaba.
+- **Guardar os semestres** que já fecharam e ver a média do curso.
 - **Adicionar e remover matérias** (até 12).
 - **Ver o resumo do semestre**: média geral e quantas matérias estão aprovadas, em
   risco ou dependendo da AF.
@@ -34,10 +40,10 @@ manda suas notas pra lugar nenhum.
 
 ## Sobre a AS (substitutiva)
 
-O site tem um campo pra AS, mas ainda não tenho certeza de como ela funciona de
-verdade na Facens. Do jeito que está, a nota da AS entra no lugar da nota que mais
-ajuda (normalmente a AF) e só conta se for maior que a nota original. Se alguém
-souber a regra certinha, me avisa que eu corrijo.
+Se a média fechar abaixo do mínimo (5,0 por padrão), aparece o campo da AS. A nota
+dela entra no lugar de uma das outras, a que mais ajuda (normalmente a AF), e só
+conta se for maior que a original. Se preferir, dá pra escolher qual nota ela
+substitui.
 
 ## Como usar
 
@@ -78,6 +84,7 @@ favicon.svg                   ícone da aba
 manifest.webmanifest          configuração pra instalar como app
 icons/                        ícones do app
 facens-logo.png               logo
+vercel.json                   cabeçalhos de segurança do site
 ```
 
 Feito por Pedro Henrique Marcelino.
