@@ -332,10 +332,16 @@
         <div class="as-box" data-out="as" hidden>
           <div class="as-head">
             <label class="as-titulo" for="as-${id}">Substitutiva <small>AS</small></label>
-            <select data-field="asAlvo" aria-label="Nota que a AS substitui">
-              <option value="auto">No lugar da que mais ajuda</option>
-              ${IDS.map((campo) => `<option value="${campo}">No lugar da ${ROTULOS[campo]}</option>`).join("")}
-            </select>
+          </div>
+          <div class="as-alvo" role="radiogroup" aria-label="Nota que a AS substitui">
+            <span class="as-alvo-rotulo" aria-hidden="true">Substitui</span>
+            <div class="as-alvo-opcoes">
+              ${["auto", ...IDS].map((campo) => `
+                <label title="${campo === "auto" ? "A nota que mais ajuda a passar" : `No lugar da ${ROTULOS[campo]}`}">
+                  <input type="radio" name="as-alvo-${id}" value="${campo}" data-field="asAlvo" ${materia.asAlvo === campo ? "checked" : ""}>
+                  <span>${campo === "auto" ? "Melhor" : ROTULOS[campo]}</span>
+                </label>`).join("")}
+            </div>
           </div>
           <div class="as-row">
             <input
@@ -465,7 +471,7 @@
 
       if (mostrarAS) {
         const a = r.as;
-        card.querySelector('[data-field="asAlvo"]').value = materia.asAlvo;
+        card.querySelectorAll('[data-field="asAlvo"]').forEach((r) => { r.checked = r.value === materia.asAlvo; });
         card.querySelector('[data-field="as"]').classList.toggle("invalid", a.invalida);
         caixaAS.dataset.passa = r.texto === "Aprovado com AS" ? "sim" : "nao";
 
