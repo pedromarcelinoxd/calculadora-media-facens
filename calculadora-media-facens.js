@@ -277,6 +277,9 @@
     return `
       <article class="card" data-id="${id}" aria-label="${escaparHTML(nomeDe(materia, indice))}">
         <div class="head">
+          <button type="button" class="icon-btn alca" data-action="alca" aria-label="Mover matéria (arraste, ou use as setas)" title="Arraste para mover">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>
+          </button>
           <input
             class="name"
             type="text"
@@ -287,6 +290,9 @@
             value="${escaparHTML(materia.name)}"
           >
           <span class="avg"><span data-out="avg">0,00</span><small>/10</small></span>
+          <button type="button" class="icon-btn duplicar" data-action="duplicar" aria-label="Duplicar matéria" title="Duplicar matéria">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+          </button>
           <button type="button" class="icon-btn remove" data-action="remove" aria-label="Remover matéria" title="Remover matéria">${iconeX}</button>
         </div>
 
@@ -702,10 +708,12 @@
 
     if (completas.length) {
       const media = completas.reduce((t, r) => t + r.media, 0) / completas.length;
+      geral.hidden = false;
       geral.textContent = formatar(media);
       detalhe.textContent = `${completas.length} de ${resultados.length} ${resultados.length === 1 ? "matéria completa" : "matérias completas"}`;
     } else {
-      geral.textContent = "—";
+      geral.hidden = true;
+      geral.textContent = "";
       detalhe.textContent = "Complete as 4 notas de uma matéria";
     }
   }
@@ -756,8 +764,148 @@
 
     if (botao.dataset.action === "remove") {
       removerMateria(materiaDe(botao));
+      return;
+    }
+
+    if (botao.dataset.action === "duplicar") {
+      duplicarMateria(materiaDe(botao));
     }
   });
+
+  function duplicarMateria(materia) {
+    if (!materia) return;
+    if (estado.materias.length >= MAX_MATERIAS) {
+      mostrarAviso(`Já tem ${MAX_MATERIAS} matérias, o máximo.`);
+      return;
+    }
+    const indice = estado.materias.indexOf(materia);
+    const nome = nomeDe(materia, indice);
+    const { name, ac1, ac2, ag, af, as, asAlvo, faltas, limite } = materia;
+    const copia = novaMateria({ name: `${nome} (cópia)`.slice(0, 50), ac1, ac2, ag, af, as, asAlvo, faltas, limite });
+    estado.materias.splice(indice + 1, 0, copia);
+    salvar();
+    renderizar();
+    const card = cardDe(copia);
+    card?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    card?.querySelector(".name")?.select();
+    mostrarAviso(`"${nome}" duplicada`);
+  }
+
+  function aplicarOrdemDoDOM() {
+    const ids = [...lista.querySelectorAll(".card")].map((c) => Number(c.dataset.id));
+    estado.materias.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+    salvar();
+  }
+
+  function moverMateria(materia, delta) {
+    const i = estado.materias.indexOf(materia);
+    const j = i + delta;
+    if (i < 0 || j < 0 || j >= estado.materias.length) return;
+    estado.materias.splice(i, 1);
+    estado.materias.splice(j, 0, materia);
+    salvar();
+    renderizar();
+    cardDe(materia)?.querySelector(".alca")?.focus();
+  }
+
+  let arrasto = null;
+
+  lista.addEventListener("pointerdown", (e) => {
+    const alca = e.target.closest(".alca");
+    if (!alca || e.button > 0) return;
+    if (prefs.ordem === "prioridade") {
+      mostrarAviso("Para arrastar, volte para \"Minha ordem\".");
+      return;
+    }
+    e.preventDefault();
+    const card = alca.closest(".card");
+    arrasto = { card, alca, id: e.pointerId };
+    card.classList.add("arrastando");
+    try { alca.setPointerCapture(e.pointerId); } catch {}
+    lista.classList.add("reordenando");
+  });
+
+  lista.addEventListener("pointermove", (e) => {
+    if (!arrasto || e.pointerId !== arrasto.id) return;
+    const { card } = arrasto;
+    if (e.clientY < 90) scrollBy(0, -12);
+    else if (e.clientY > innerHeight - 120) scrollBy(0, 12);
+
+    card.style.visibility = "hidden";
+    const alvo = document.elementFromPoint(e.clientX, e.clientY)?.closest(".card");
+    card.style.visibility = "";
+    if (!alvo || alvo === card || alvo.hidden) return;
+
+    const cards = [...lista.querySelectorAll(".card")];
+    const depois = cards.indexOf(alvo) > cards.indexOf(card);
+    lista.insertBefore(card, depois ? alvo.nextSibling : alvo);
+  });
+
+  function terminarArrasto(e) {
+    if (!arrasto || (e && e.pointerId !== arrasto.id)) return;
+    arrasto.card.classList.remove("arrastando");
+    lista.classList.remove("reordenando");
+    arrasto = null;
+    aplicarOrdemDoDOM();
+    renderizar();
+  }
+
+  lista.addEventListener("pointerup", terminarArrasto);
+  lista.addEventListener("pointercancel", terminarArrasto);
+
+  lista.addEventListener("keydown", (e) => {
+    const alca = e.target.closest?.(".alca");
+    if (!alca || (e.key !== "ArrowUp" && e.key !== "ArrowDown" && e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+    e.preventDefault();
+    if (prefs.ordem === "prioridade") return;
+    moverMateria(materiaDe(alca), e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 1);
+  });
+
+  function diasDaSemana(eventos) {
+    const porDia = new Map();
+    eventos.forEach((e) => {
+      if (!porDia.has(e.data)) porDia.set(e.data, []);
+      porDia.get(e.data).push(e);
+    });
+    const dias = [];
+    let uteis = 0;
+    for (let d = doISO(hojeISO()); uteis < 5; d = somarDias(d, 1)) {
+      const iso = paraISO(d);
+      const util = diaUtil(d);
+      if (util) uteis++;
+      if (util || porDia.has(iso)) dias.push({ d, iso, eventos: porDia.get(iso) || [] });
+    }
+    return dias;
+  }
+
+  function desenharSemana(proximos) {
+    const bloco = $("semana");
+    if (!agenda.length) {
+      bloco.hidden = true;
+      return;
+    }
+    const dias = diasDaSemana(proximos);
+    const total = dias.reduce((t, x) => t + x.eventos.length, 0);
+    bloco.hidden = false;
+    $("semana-resumo").textContent = total
+      ? `${total} ${total === 1 ? "avaliação" : "avaliações"} nos próximos 5 dias úteis`
+      : "Nada marcado nos próximos 5 dias úteis";
+
+    const hoje = hojeISO();
+    const amanha = paraISO(somarDias(doISO(hoje), 1));
+    $("semana-dias").innerHTML = dias.map(({ d, iso, eventos }) => {
+      const nome = iso === hoje ? "Hoje" : iso === amanha ? "Amanhã" : maiuscula(DIAS_SEMANA[d.getDay()]);
+      return `
+        <li class="semana-dia${eventos.length ? "" : " livre"}${iso === hoje ? " hoje" : ""}">
+          <span class="semana-data"><b>${nome}</b><small>${diaMes(d)}</small></span>
+          <span class="semana-eventos">${eventos.length
+            ? eventos.map((e) => `<span class="semana-evento" data-urgencia="${urgencia(e.data)}"><span class="ag-tipo" data-tipo="${e.tipo}">${escaparHTML(TIPOS[e.tipo])}</span><span class="semana-materia">${escaparHTML(e.materia || e.descricao || "Sem matéria")}</span></span>`).join("")
+            : '<span class="semana-livre">livre</span>'}</span>
+        </li>`;
+    }).join("");
+  }
+
+  $("semana-agenda").addEventListener("click", () => abrirAgenda());
 
   let ultimaRemovida = null;
   let timerAviso = null;
@@ -1855,6 +2003,8 @@
       linha.setAttribute("aria-label", `${TIPOS[evento.tipo]} ${quandoTexto(evento.data)}. Abrir agenda`);
       linha.innerHTML = `${ICONE_CALENDARIO}<span><b>${escaparHTML(TIPOS[evento.tipo])}</b> ${quandoTexto(evento.data)}</span><small>${DIAS_SEMANA[d.getDay()]}, ${diaMes(d)}</small>`;
     });
+
+    desenharSemana(proximos);
 
     const prox = $("resumo-agenda");
     const primeiro = proximos[0];

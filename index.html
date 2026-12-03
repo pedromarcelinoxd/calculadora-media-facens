@@ -22,7 +22,7 @@
       href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@500;600&amp;display=swap"
       rel="stylesheet"
     >
-    <link rel="stylesheet" href="calculadora-media-facens.css?v=35">
+    <link rel="stylesheet" href="calculadora-media-facens.css?v=39">
     <script>document.documentElement.dataset.theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";</script>
   </head>
 
@@ -99,7 +99,7 @@
       <section class="resumo" aria-label="Resumo do semestre">
         <div class="resumo-media">
           <span class="resumo-label">Média geral</span>
-          <strong id="media-geral">—</strong>
+          <strong id="media-geral" hidden></strong>
           <small id="media-geral-detalhe">Complete as 4 notas de uma matéria</small>
           <button type="button" class="resumo-agenda" id="resumo-agenda" hidden></button>
         </div>
@@ -130,6 +130,17 @@
         </div>
       </section>
 
+      <section class="semana" id="semana" aria-labelledby="semana-titulo" hidden>
+        <div class="semana-topo">
+          <div>
+            <h2 id="semana-titulo">Esta semana</h2>
+            <small id="semana-resumo"></small>
+          </div>
+          <button type="button" class="semana-link" id="semana-agenda">Abrir agenda</button>
+        </div>
+        <ol class="semana-dias" id="semana-dias"></ol>
+      </section>
+
       <div class="lista-controles" role="group" aria-label="Organizar matérias">
         <div class="segmentado" role="group" aria-label="Ordem das matérias">
           <button type="button" data-ordem="minha" aria-pressed="true">Minha ordem</button>
@@ -139,7 +150,7 @@
         <span class="dica-teclado"><kbd>Enter</kbd> próximo campo · <kbd>↑</kbd><kbd>↓</kbd> muda 0,5</span>
       </div>
 
-      <p class="foco-vazio" id="foco-vazio" hidden>Nada pendente: as matérias com nota já estão aprovadas.</p>
+      <p class="foco-vazio" id="foco-vazio" hidden>Nada pendente por aqui. Toque em "Só pendentes" de novo para ver todas as matérias.</p>
 
       <section
         class="subjects"
@@ -580,6 +591,6 @@
       <button type="button" id="aviso-desfazer">Desfazer</button>
     </div>
 
-    <script src="calculadora-media-facens.js?v=35" defer></script>
+    <script src="calculadora-media-facens.js?v=38" defer></script>
   </body>
 </html>
