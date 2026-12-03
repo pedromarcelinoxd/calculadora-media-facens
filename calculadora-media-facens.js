@@ -289,7 +289,7 @@
             placeholder="Matéria ${indice + 1}"
             value="${escaparHTML(materia.name)}"
           >
-          <span class="avg"><span data-out="avg">0,00</span><small>/10</small></span>
+          <button type="button" class="avg" data-action="conta" aria-label="Ver como a média foi calculada" title="Ver a conta"><span data-out="avg">0,00</span><small>/10</small></button>
           <button type="button" class="icon-btn duplicar" data-action="duplicar" aria-label="Duplicar matéria" title="Duplicar matéria">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
           </button>
@@ -769,6 +769,11 @@
 
     if (botao.dataset.action === "duplicar") {
       duplicarMateria(materiaDe(botao));
+      return;
+    }
+
+    if (botao.dataset.action === "conta") {
+      mostrarConta(materiaDe(botao));
     }
   });
 
@@ -906,6 +911,65 @@
   }
 
   $("semana-agenda").addEventListener("click", () => abrirAgenda());
+
+  const porcento = (peso) => `${formatarPorcentagem(peso)}%`;
+
+  function mostrarConta(materia) {
+    if (!materia) return;
+    const { meta } = lerMeta();
+    const P = estado.pesos;
+    const r = avaliarMateria(materia, meta);
+    const indice = estado.materias.indexOf(materia);
+    const usadaAS = r.as?.usada && r.as.nota !== null ? r.as.usada : null;
+
+    $("conta-materia").textContent = nomeDe(materia, indice);
+
+    let soma = 0;
+    $("conta-linhas").innerHTML = IDS.filter((id) => P[id] > 0).map((id) => {
+      const original = r.notas[id];
+      const nota = id === usadaAS ? r.as.nota : original;
+      if (nota === null) {
+        return `<tr class="falta"><th>${ROTULOS[id]}</th><td>—</td><td>× ${porcento(P[id])}</td><td>falta</td></tr>`;
+      }
+      const pontos = nota * P[id];
+      soma += pontos;
+      const rotulo = id === usadaAS
+        ? `${ROTULOS[id]} <small>AS no lugar de ${formatar1(original)}</small>`
+        : ROTULOS[id];
+      return `<tr><th>${rotulo}</th><td>${formatar1(nota)}</td><td>× ${porcento(P[id])}</td><td>${formatar(pontos)}</td></tr>`;
+    }).join("");
+
+    $("conta-total").textContent = formatar(soma);
+
+    const faltamIds = IDS.filter((id) => P[id] > 0 && r.notas[id] === null);
+    const pesoFalta = faltamIds.reduce((t, id) => t + P[id], 0);
+    const faltamPontos = Math.max(0, meta - soma);
+    let explica;
+
+    if (r.invalidas.length) {
+      explica = "Tem nota fora de 0 a 10. Corrija para ver a conta certinha.";
+    } else if (r.faltas?.estourou) {
+      explica = `Passou do limite de faltas (${r.faltas.faltas} de ${r.faltas.limite}), então reprova por falta mesmo com nota.`;
+    } else if (!faltamIds.length) {
+      if (soma >= meta - 1e-9) {
+        explica = `${formatar(soma)} é maior ou igual à mínima ${formatar1(meta)}: aprovado.${usadaAS ? " A AS entrou no lugar da nota que mais ajudava." : ""}`;
+      } else if (r.as?.necessaria != null) {
+        explica = `Ficou ${formatar(faltamPontos)} abaixo da mínima ${formatar1(meta)}. A AS pode entrar no lugar da ${ROTULOS[r.as.alvoNecessaria]}: precisa de ${formatar(r.as.necessaria)} nela.`;
+      } else {
+        explica = `Ficou ${formatar(faltamPontos)} abaixo da mínima ${formatar1(meta)}, e nem a AS alcança.`;
+      }
+    } else if (faltamPontos <= 1e-9) {
+      explica = `Já tem ${formatar(soma)} pontos, que é a mínima ${formatar1(meta)}: está garantido mesmo zerando o que falta.`;
+    } else {
+      const nomes = faltamIds.map((id) => ROTULOS[id]).join(" + ");
+      const precisa = Math.ceil((faltamPontos / pesoFalta) * 100 - 1e-9) / 100;
+      explica = `Faltam ${formatar(faltamPontos)} pontos para ${formatar1(meta)}. ${nomes} ${faltamIds.length === 1 ? "vale" : "valem"} ${porcento(pesoFalta)}, então: ${formatar(faltamPontos)} ÷ ${formatar(pesoFalta)} = ${formatar(precisa)} ${faltamIds.length === 1 ? `na ${nomes}` : "de média nelas"}.`;
+    }
+    $("conta-explica").textContent = explica;
+    $("conta-dialog").showModal();
+  }
+
+  $("conta-fechar").addEventListener("click", () => $("conta-dialog").close());
 
   let ultimaRemovida = null;
   let timerAviso = null;
@@ -1562,6 +1626,7 @@
     if (!importadas.length) {
       corpo.innerHTML = `<p class="import-vazio">Não encontrei matérias com notas nesse print. Tente um print mais nítido, só com a tela de notas.</p>`;
       $("import-aplicar").disabled = true;
+      $("import-juntar").hidden = true;
       return;
     }
 
@@ -1581,8 +1646,14 @@
         `).join("")}
       </div>
     `;
+    const n = `${importadas.length} ${importadas.length === 1 ? "matéria" : "matérias"}`;
+    const temAtuais = algumaNota();
     $("import-aplicar").disabled = false;
-    $("import-aplicar").textContent = `Preencher ${importadas.length} ${importadas.length === 1 ? "matéria" : "matérias"}`;
+    $("import-juntar").disabled = false;
+    $("import-juntar").hidden = !temAtuais;
+    $("import-aplicar").className = temAtuais ? "" : "primary";
+    $("import-aplicar").textContent = temAtuais ? "Substituir tudo" : `Preencher ${n}`;
+    $("import-juntar").textContent = `Juntar ${n} com as atuais`;
   }
 
   $("import-revisao").addEventListener("input", (e) => {
@@ -1823,6 +1894,43 @@
     if (item) lerImagem(item.getAsFile());
   });
 
+  $("import-juntar").addEventListener("click", () => {
+    const lidas = importadas.filter((m) => m.name.trim() || IDS.some((id) => m[id] !== ""));
+    if (!lidas.length) return;
+    dialogoImport.close();
+
+    const vazia = (m) => !m.name.trim() && ![...IDS, "as"].some((id) => String(m[id]).trim() !== "");
+    estado.materias = estado.materias.filter((m) => !vazia(m));
+
+    let atualizadas = 0;
+    let novas = 0;
+    let sobraram = 0;
+    lidas.forEach((lida) => {
+      const existente = lida.name.trim() && estado.materias.find((m) => mesmaMateria(m.name, lida.name));
+      if (existente) {
+        CAMPOS_IMPORT.forEach((id) => {
+          if (String(lida[id] ?? "").trim() !== "") existente[id] = lida[id];
+        });
+        atualizadas++;
+      } else if (estado.materias.length < MAX_MATERIAS) {
+        estado.materias.push(novaMateria(lida));
+        novas++;
+      } else {
+        sobraram++;
+      }
+    });
+    if (!estado.materias.length) estado.materias = [novaMateria()];
+
+    salvar();
+    renderizar();
+    document.querySelector(".resumo").scrollIntoView({ behavior: "smooth", block: "start" });
+    const partes = [];
+    if (novas) partes.push(`${novas} ${novas === 1 ? "nova" : "novas"}`);
+    if (atualizadas) partes.push(`${atualizadas} ${atualizadas === 1 ? "atualizada" : "atualizadas"}`);
+    if (sobraram) partes.push(`${sobraram} não couberam (máx. ${MAX_MATERIAS})`);
+    mostrarAviso(`Print juntado: ${partes.join(", ")}`);
+  });
+
   $("import-aplicar").addEventListener("click", async () => {
     const lista2 = importadas.filter((m) => m.name.trim() || IDS.some((id) => m[id] !== ""));
     if (!lista2.length) return;
@@ -1981,7 +2089,8 @@
 
   const ordenarAgenda = () => agenda.sort((a, b) => a.data.localeCompare(b.data) || (a.criado || 0) - (b.criado || 0));
   const tituloEvento = (e) => [TIPOS[e.tipo], e.materia].filter(Boolean).join(" · ");
-  const mesmaMateria = (a, b) => a.trim().toLocaleLowerCase("pt-BR") === b.trim().toLocaleLowerCase("pt-BR");
+  const chaveNome = (t) => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toLocaleLowerCase("pt-BR");
+  const mesmaMateria = (a, b) => chaveNome(a) === chaveNome(b);
   const proximosEventos = () => {
     const hoje = hojeISO();
     return ordenarAgenda().filter((e) => e.data >= hoje);

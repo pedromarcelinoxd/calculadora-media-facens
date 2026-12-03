@@ -22,7 +22,7 @@
       href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@500;600&amp;display=swap"
       rel="stylesheet"
     >
-    <link rel="stylesheet" href="calculadora-media-facens.css?v=39">
+    <link rel="stylesheet" href="calculadora-media-facens.css?v=40">
     <script>document.documentElement.dataset.theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";</script>
   </head>
 
@@ -346,6 +346,30 @@
       </div>
     </dialog>
 
+    <dialog id="conta-dialog" class="dialog dialog-conta" aria-labelledby="conta-titulo">
+      <div class="dialog-body">
+        <div class="dialog-head">
+          <h2 id="conta-titulo">Como a média foi calculada</h2>
+          <button type="button" class="icon-btn" id="conta-fechar" aria-label="Fechar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18"/>
+            </svg>
+          </button>
+        </div>
+        <p class="conta-materia" id="conta-materia"></p>
+        <table class="conta-tabela">
+          <thead>
+            <tr><th scope="col">Nota</th><th scope="col">Valor</th><th scope="col">Peso</th><th scope="col">Pontos</th></tr>
+          </thead>
+          <tbody id="conta-linhas"></tbody>
+          <tfoot>
+            <tr><th scope="row" colspan="3">Média até agora</th><td id="conta-total"></td></tr>
+          </tfoot>
+        </table>
+        <p class="conta-explica" id="conta-explica"></p>
+      </div>
+    </dialog>
+
     <dialog id="pesos-dialog" class="dialog" aria-labelledby="pesos-titulo">
       <form method="dialog" id="pesos-form" novalidate>
         <div class="dialog-head">
@@ -581,6 +605,7 @@
             <button type="button" id="import-voltar" class="ghost">Outro print</button>
             <span class="spacer"></span>
             <button type="button" id="import-aplicar" class="primary">Preencher</button>
+            <button type="button" id="import-juntar" class="primary" hidden>Juntar com as atuais</button>
           </div>
         </div>
       </div>
@@ -591,6 +616,6 @@
       <button type="button" id="aviso-desfazer">Desfazer</button>
     </div>
 
-    <script src="calculadora-media-facens.js?v=38" defer></script>
+    <script src="calculadora-media-facens.js?v=41" defer></script>
   </body>
 </html>
