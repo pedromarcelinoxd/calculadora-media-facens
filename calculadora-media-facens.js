@@ -389,11 +389,17 @@
   function htmlAdicionar() {
     const cheio = estado.materias.length >= MAX_MATERIAS;
     return `
-      <button type="button" class="add-card" data-action="add" ${cheio ? "hidden" : ""}>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-        Adicionar matéria
-        <small>${estado.materias.length} de ${MAX_MATERIAS}</small>
-      </button>
+      <div class="add-area">
+        <button type="button" class="add-card" data-action="add" ${cheio ? "hidden" : ""}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          Adicionar matéria
+          <small>${estado.materias.length} de ${MAX_MATERIAS}</small>
+        </button>
+        <button type="button" class="add-grade" data-action="grade">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M8 7h7M8 11h5"/></svg>
+          Escolher da grade do curso
+        </button>
+      </div>
     `;
   }
 
@@ -774,6 +780,11 @@
 
     if (botao.dataset.action === "conta") {
       mostrarConta(materiaDe(botao));
+      return;
+    }
+
+    if (botao.dataset.action === "grade") {
+      abrirGrade();
     }
   });
 
@@ -970,6 +981,143 @@
   }
 
   $("conta-fechar").addEventListener("click", () => $("conta-dialog").close());
+
+  // ---------- Matérias do curso (grade) ----------
+
+  const CURSOS = {
+    "eng-computacao": {
+      nome: "Engenharia da Computação",
+      semestres: [
+        ["Algoritmos e Programação", "Análise de Dados", "Fundamentos de Matemática e Física", "Programação e IoT", "Comunicação Efetiva", "UPX - Engenharia Criativa"],
+        ["Cálculo Diferencial e Integral", "Programação Estruturada", "Fundamentos de Química", "Web Design", "Conexão Homem e Sociedade", "UPX - Sustentabilidade e Meio Ambiente"],
+        ["Arquitetura e Organização Básica de Computadores", "Fenômenos Elétricos", "Métodos Numéricos", "Modelagem Matemática", "Design Colaborativo", "UPX - Engenharia da Inovação"],
+        ["Banco de Dados", "Construção de Ambientes Virtuais", "Métodos Aplicados à Engenharia - Grupo 2", "Programação Orientada a Objetos", "Transformação Digital", "UPX - Smart Cities"],
+        ["Desenvolvimento Web", "Estrutura de Dados", "Sistemas Operacionais", "Eletiva", "UPX - Domótica"],
+        ["Desenvolvimento Mobile", "Eletrônica Analógica", "Redes de Computadores", "Eletiva", "UPX - Educação, Agro e Saúde 4.0"],
+        ["Eletrônica Digital Computacional", "Engenharia de Software", "Processamento de Imagens", "Eletiva", "UPX - TIC para Cidades Inteligentes"],
+        ["Arquitetura Orientada a Serviços", "Processamento de Sinais", "Reconhecimento de Padrões", "Eletiva", "UPX - Realidade Aumentada"],
+        ["Linguagens Formais e Compiladores", "Inteligência Artificial", "Eletiva - Trilha", "Gestão Empresarial", "Trabalho de Conclusão de Curso I", "Tópicos Especiais em Engenharia da Computação I"],
+        ["Programação Distribuída", "Sistemas Digitais", "Eletiva - Trilha", "Gestão do Trabalho", "Trabalho de Conclusão de Curso II", "Tópicos Especiais em Engenharia da Computação II"],
+      ],
+    },
+  };
+
+  const dialogoGrade = $("grade-dialog");
+  let gradeCurso = prefs.gradeCurso in CURSOS ? prefs.gradeCurso : Object.keys(CURSOS)[0];
+  let gradeSemestre = Number.isInteger(prefs.gradeSemestre) ? prefs.gradeSemestre : 0;
+
+  function desenharGrade() {
+    const curso = CURSOS[gradeCurso];
+    gradeSemestre = Math.min(gradeSemestre, curso.semestres.length - 1);
+    $("grade-semestres").innerHTML = curso.semestres.map((_, i) =>
+      `<button type="button" role="radio" aria-checked="${i === gradeSemestre}" data-semestre="${i}">${i + 1}º</button>`).join("");
+
+    const jaTem = (nome) => estado.materias.some((m) => m.name.trim() && mesmaMateria(m.name, nome));
+    $("grade-lista").innerHTML = curso.semestres[gradeSemestre].map((nome, i) => `
+      <li>
+        <label>
+          <input type="checkbox" data-grade-i="${i}" checked>
+          <span>${escaparHTML(nome)}</span>
+          ${jaTem(nome) ? '<small>já está na lista</small>' : ""}
+        </label>
+      </li>`).join("");
+    atualizarBotoesGrade();
+  }
+
+  function selecionadasGrade() {
+    const nomes = CURSOS[gradeCurso].semestres[gradeSemestre];
+    return [...$("grade-lista").querySelectorAll("input:checked")].map((c) => nomes[Number(c.dataset.gradeI)]);
+  }
+
+  function atualizarBotoesGrade() {
+    const n = selecionadasGrade().length;
+    const temAtuais = estado.materias.some((m) => m.name.trim() || [...IDS, "as"].some((id) => String(m[id]).trim() !== ""));
+    $("grade-usar").disabled = n === 0;
+    $("grade-juntar").disabled = n === 0;
+    $("grade-juntar").hidden = !temAtuais;
+    $("grade-usar").textContent = temAtuais ? "Substituir tudo" : `Usar ${n} ${n === 1 ? "matéria" : "matérias"}`;
+    $("grade-usar").className = temAtuais ? "" : "primary";
+    $("grade-juntar").textContent = `Adicionar ${n} às atuais`;
+  }
+
+  function abrirGrade() {
+    $("grade-curso").innerHTML = Object.entries(CURSOS)
+      .map(([id, c]) => `<option value="${id}"${id === gradeCurso ? " selected" : ""}>${escaparHTML(c.nome)}</option>`).join("");
+    desenharGrade();
+    dialogoGrade.showModal();
+  }
+
+  function lembrarGrade() {
+    prefs.gradeCurso = gradeCurso;
+    prefs.gradeSemestre = gradeSemestre;
+    salvarPrefs();
+  }
+
+  $("grade-curso").addEventListener("change", (e) => {
+    gradeCurso = e.target.value;
+    gradeSemestre = 0;
+    desenharGrade();
+  });
+
+  $("grade-semestres").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-semestre]");
+    if (!b) return;
+    gradeSemestre = Number(b.dataset.semestre);
+    desenharGrade();
+  });
+
+  $("grade-lista").addEventListener("change", atualizarBotoesGrade);
+  $("grade-fechar").addEventListener("click", () => dialogoGrade.close());
+
+  $("grade-juntar").addEventListener("click", () => {
+    const nomes = selecionadasGrade();
+    const vazia = (m) => !m.name.trim() && ![...IDS, "as"].some((id) => String(m[id]).trim() !== "");
+    estado.materias = estado.materias.filter((m) => !vazia(m));
+    let novas = 0;
+    let sobraram = 0;
+    nomes.forEach((nome) => {
+      if (estado.materias.some((m) => mesmaMateria(m.name, nome))) return;
+      if (estado.materias.length >= MAX_MATERIAS) {
+        sobraram++;
+        return;
+      }
+      estado.materias.push(novaMateria({ name: nome }));
+      novas++;
+    });
+    if (!estado.materias.length) estado.materias = [novaMateria()];
+    lembrarGrade();
+    salvar();
+    renderizar();
+    dialogoGrade.close();
+    mostrarAviso(sobraram
+      ? `${novas} adicionadas; ${sobraram} não couberam (máx. ${MAX_MATERIAS})`
+      : novas ? `${novas} ${novas === 1 ? "matéria adicionada" : "matérias adicionadas"}` : "Essas matérias já estavam na lista");
+  });
+
+  $("grade-usar").addEventListener("click", async () => {
+    const nomes = selecionadasGrade();
+    if (!nomes.length) return;
+    if (algumaNota()) {
+      dialogoGrade.close();
+      const ok = await confirmar({
+        titulo: "Substituir suas matérias?",
+        texto: `As matérias atuais e as notas delas serão trocadas pelas ${nomes.length} do ${gradeSemestre + 1}º semestre.`,
+        acao: "Substituir",
+        icone: "importar",
+      });
+      if (!ok) {
+        dialogoGrade.showModal();
+        return;
+      }
+    }
+    estado.materias = nomes.map((nome) => novaMateria({ name: nome }));
+    lembrarGrade();
+    salvar();
+    renderizar();
+    if (dialogoGrade.open) dialogoGrade.close();
+    mostrarAviso(`${CURSOS[gradeCurso].nome} · ${gradeSemestre + 1}º semestre`);
+    lista.querySelector('[data-field="ac1"]')?.focus();
+  });
 
   let ultimaRemovida = null;
   let timerAviso = null;
