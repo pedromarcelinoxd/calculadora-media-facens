@@ -4249,3 +4249,10 @@ kbd {
     color: var(--bad);
   }
 }
+
+@media (max-width: 640px) {
+  dialog.dialog {
+    width: 100%;
+    max-width: 100%;
+  }
+}
