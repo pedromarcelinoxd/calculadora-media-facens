@@ -3882,7 +3882,93 @@ kbd {
   font-size: 12.5px;
 }
 
+.grade-outra {
+  display: grid;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.dialog .grade-outra {
+  max-height: none;
+  overflow: visible;
+  padding: 14px 0 0;
+}
+
+.dialog .grade-outra::before {
+  content: none;
+}
+
+#grade-acoes[hidden] + .grade-outra {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.grade-outra label {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.grade-outra-linha {
+  display: flex;
+  gap: 8px;
+}
+
+.grade-outra-linha input {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--field);
+  color: var(--fg);
+  font: 500 15px var(--sans);
+}
+
+.grade-outra-linha input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.grade-outra-linha button {
+  flex: none;
+  height: 42px;
+  padding: 0 18px;
+}
+
+.grade-outra-msg {
+  min-height: 1em;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.grade-outra-msg:empty {
+  display: none;
+}
+
+.grade-outra-msg[data-tipo="ok"] {
+  color: var(--ok);
+}
+
+.grade-outra-msg[data-tipo="erro"] {
+  color: var(--bad);
+}
+
+#grade-dialog [hidden] {
+  display: none;
+}
+
 @media (max-width: 640px) {
+  .dialog-grade {
+    width: 100%;
+  }
+
+  .grade-outra-linha input {
+    font-size: 16px;
+  }
+
   .add-grade {
     border-radius: 20px;
   }

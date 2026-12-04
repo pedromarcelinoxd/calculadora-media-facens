@@ -1052,10 +1052,16 @@
   };
 
   const dialogoGrade = $("grade-dialog");
-  let gradeCurso = prefs.gradeCurso in CURSOS ? prefs.gradeCurso : Object.keys(CURSOS)[0];
+  let gradeCurso = prefs.gradeCurso in CURSOS || prefs.gradeCurso === "outro" ? prefs.gradeCurso : Object.keys(CURSOS)[0];
   let gradeSemestre = Number.isInteger(prefs.gradeSemestre) ? prefs.gradeSemestre : 0;
 
   function desenharGrade() {
+    const outro = gradeCurso === "outro";
+    ["grade-semestre-campo", "grade-lista", "grade-dica", "grade-acoes"].forEach((id) => { $(id).hidden = outro; });
+    $("grade-outra-rotulo").textContent = outro
+      ? "Digite o nome de cada matéria e toque em Criar"
+      : "Faltou alguma? Crie pelo nome";
+    if (outro) return;
     const curso = CURSOS[gradeCurso];
     gradeSemestre = Math.min(gradeSemestre, curso.semestres.length - 1);
     $("grade-semestres").innerHTML = curso.semestres.map((_, i) =>
@@ -1074,6 +1080,7 @@
   }
 
   function selecionadasGrade() {
+    if (gradeCurso === "outro") return [];
     const nomes = CURSOS[gradeCurso].semestres[gradeSemestre];
     return [...$("grade-lista").querySelectorAll("input:checked")].map((c) => nomes[Number(c.dataset.gradeI)]);
   }
@@ -1091,7 +1098,10 @@
 
   function abrirGrade() {
     $("grade-curso").innerHTML = Object.entries(CURSOS)
-      .map(([id, c]) => `<option value="${id}"${id === gradeCurso ? " selected" : ""}>${escaparHTML(c.nome)}</option>`).join("");
+      .map(([id, c]) => `<option value="${id}"${id === gradeCurso ? " selected" : ""}>${escaparHTML(c.nome)}</option>`).join("")
+      + `<option value="outro"${gradeCurso === "outro" ? " selected" : ""}>Outro curso (digitar as matérias)</option>`;
+    $("grade-outra").value = "";
+    $("grade-outra-msg").textContent = "";
     desenharGrade();
     dialogoGrade.showModal();
   }
@@ -1116,6 +1126,40 @@
   });
 
   $("grade-lista").addEventListener("change", atualizarBotoesGrade);
+
+  $("grade-outra-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const campo = $("grade-outra");
+    const nome = campo.value.trim().replace(/\s+/g, " ");
+    const msg = $("grade-outra-msg");
+    msg.dataset.tipo = "erro";
+    if (!nome) {
+      msg.textContent = "Digite o nome da matéria.";
+      campo.focus();
+      return;
+    }
+    if (estado.materias.some((m) => mesmaMateria(m.name, nome))) {
+      msg.textContent = `${nome} já está na lista.`;
+      campo.select();
+      return;
+    }
+    const vazia = (m) => !m.name.trim() && ![...IDS, "as"].some((id) => String(m[id]).trim() !== "");
+    estado.materias = estado.materias.filter((m) => !vazia(m));
+    if (estado.materias.length >= MAX_MATERIAS) {
+      msg.textContent = `Já tem ${MAX_MATERIAS} matérias, o máximo.`;
+      renderizar();
+      return;
+    }
+    estado.materias.push(novaMateria({ name: nome }));
+    if (gradeCurso === "outro") lembrarGrade();
+    salvar();
+    renderizar();
+    if (gradeCurso !== "outro") desenharGrade();
+    msg.dataset.tipo = "ok";
+    msg.textContent = `✓ ${nome} criada (${estado.materias.length} de ${MAX_MATERIAS})`;
+    campo.value = "";
+    campo.focus();
+  });
   $("grade-fechar").addEventListener("click", () => dialogoGrade.close());
 
   $("grade-juntar").addEventListener("click", () => {

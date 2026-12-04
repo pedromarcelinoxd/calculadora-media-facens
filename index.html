@@ -22,7 +22,7 @@
       href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@500;600&amp;display=swap"
       rel="stylesheet"
     >
-    <link rel="stylesheet" href="calculadora-media-facens.css?v=46">
+    <link rel="stylesheet" href="calculadora-media-facens.css?v=49">
     <script>document.documentElement.dataset.theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";</script>
   </head>
 
@@ -409,19 +409,28 @@
           <select id="grade-curso"></select>
         </label>
 
-        <div class="grade-campo">
+        <div class="grade-campo" id="grade-semestre-campo">
           <span id="grade-semestre-rotulo">Semestre</span>
           <div class="grade-semestres" id="grade-semestres" role="radiogroup" aria-labelledby="grade-semestre-rotulo"></div>
         </div>
 
         <ul class="grade-lista" id="grade-lista"></ul>
-        <small class="grade-dica">Desmarque o que você não está cursando. Depois dá para renomear a Eletiva e adicionar outras matérias.</small>
+        <small class="grade-dica" id="grade-dica">Desmarque o que você não está cursando. Depois dá para renomear a Eletiva.</small>
 
-        <div class="dialog-actions">
+        <div class="dialog-actions" id="grade-acoes">
           <span class="spacer"></span>
           <button type="button" id="grade-usar" class="primary">Usar</button>
           <button type="button" id="grade-juntar" class="primary" hidden>Adicionar às atuais</button>
         </div>
+
+        <form class="grade-outra" id="grade-outra-form" novalidate>
+          <label for="grade-outra" id="grade-outra-rotulo">Faltou alguma? Crie pelo nome</label>
+          <div class="grade-outra-linha">
+            <input type="text" id="grade-outra" maxlength="50" placeholder="Ex.: Cálculo II" autocomplete="off" enterkeyhint="done">
+            <button type="submit" class="primary" id="grade-outra-criar">Criar</button>
+          </div>
+          <small class="grade-outra-msg" id="grade-outra-msg" role="status"></small>
+        </form>
       </div>
     </dialog>
 
@@ -671,6 +680,6 @@
       <button type="button" id="aviso-desfazer">Desfazer</button>
     </div>
 
-    <script src="calculadora-media-facens.js?v=44" defer></script>
+    <script src="calculadora-media-facens.js?v=47" defer></script>
   </body>
 </html>
