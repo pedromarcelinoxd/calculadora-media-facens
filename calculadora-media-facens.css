@@ -2079,8 +2079,40 @@ kbd {
   text-align: center;
 }
 
-.add-card {
+.add-card[hidden] {
+  display: none;
+}
+
+.add-area {
   order: 999;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 8px;
+}
+
+.add-grade {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.add-grade svg {
+  width: 17px;
+  height: 17px;
+}
+
+.add-grade:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .confete {
@@ -3751,4 +3783,108 @@ kbd {
   background: var(--field);
   font-size: 14px;
   line-height: 1.5;
+}
+
+.dialog-grade {
+  width: min(500px, calc(100vw - 32px));
+}
+
+.grade-campo {
+  display: grid;
+  gap: 6px;
+}
+
+.grade-campo > span {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.grade-campo select {
+  height: 42px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--field);
+  color: var(--fg);
+  font: 500 15px var(--sans);
+}
+
+.grade-semestres {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.grade-semestres button {
+  height: 38px;
+  padding: 0;
+  border-color: transparent;
+  background: var(--field);
+  color: var(--muted);
+  font: 600 14px var(--mono);
+}
+
+.grade-semestres button[aria-checked="true"] {
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.grade-lista {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.grade-lista label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.grade-lista input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+
+.grade-lista span {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.grade-lista small {
+  flex: none;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.grade-lista label:has(input:not(:checked)) span {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.grade-dica {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+@media (max-width: 640px) {
+  .add-grade {
+    border-radius: 20px;
+  }
+
+  .grade-campo select {
+    font-size: 16px;
+  }
 }
