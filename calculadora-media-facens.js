@@ -628,7 +628,7 @@
     let visiveis = 0;
     cards.forEach(({ card, r }) => {
       if (!card) return;
-      const esconder = prefs.foco && (r?.grupo === "ok" || r?.grupo === "vazia");
+      const esconder = prefs.foco && r?.grupo === "ok";
       card.hidden = esconder;
       if (!esconder) visiveis++;
     });
