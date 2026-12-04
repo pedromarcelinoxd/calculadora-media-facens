@@ -268,6 +268,11 @@
     return { ...r, faltas: f };
   }
 
+  const chaveNome = (t) => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toLocaleLowerCase("pt-BR");
+  const mesmaMateria = (a, b) => chaveNome(a) === chaveNome(b);
+  const nomeRepetido = (nome, materia) =>
+    chaveNome(nome) !== "" && estado.materias.some((m) => m !== materia && mesmaMateria(m.name, nome));
+
   const lista = $("subjects");
   const celular = matchMedia("(max-width: 640px)");
   const abertos = new Set();
@@ -494,6 +499,11 @@
         card.querySelector(`[data-field="${campo}"]`).classList.toggle("invalid", r.invalidas.includes(campo));
       });
 
+      const campoNome = card.querySelector('[data-field="name"]');
+      const repetido = nomeRepetido(materia.name, materia);
+      campoNome.classList.toggle("invalid", repetido);
+      campoNome.title = repetido ? "Já existe outra matéria com esse nome" : "";
+
       card.querySelectorAll(".remove").forEach((b) => { b.disabled = estado.materias.length <= MIN_MATERIAS; });
 
       const sim = out("sim");
@@ -652,6 +662,17 @@
   });
 
   lista.addEventListener("focusout", (e) => {
+    if (e.target.dataset?.field === "name") {
+      const materia = materiaDe(e.target);
+      if (materia && nomeRepetido(materia.name, materia)) {
+        const digitado = materia.name.trim();
+        materia.name = nomeRepetido(nomeAntes, materia) ? "" : nomeAntes;
+        e.target.value = materia.name;
+        salvar();
+        atualizar();
+        mostrarAviso(`Já existe a matéria "${digitado}". Use outro nome.`);
+      }
+    }
     if (e.target.dataset?.field === "simtexto") {
       const materia = materiaDe(e.target);
       if (materia?.sim != null) {
@@ -693,7 +714,10 @@
       .flatMap(({ card }) => [...card.querySelectorAll('input[type="text"]')].filter((el) => el.offsetParent !== null));
   }
 
+  let nomeAntes = "";
+
   lista.addEventListener("focusin", (e) => {
+    if (e.target.dataset?.field === "name") nomeAntes = e.target.value;
     const card = e.target.closest(".card");
     if (card && celular.matches && !card.classList.contains("aberto") && e.target.matches("input")) alternarCard(card, true);
   });
@@ -846,7 +870,9 @@
     const indice = estado.materias.indexOf(materia);
     const nome = nomeDe(materia, indice);
     const { name, ac1, ac2, ag, af, as, asAlvo, faltas, limite } = materia;
-    const copia = novaMateria({ name: `${nome} (cópia)`.slice(0, 50), ac1, ac2, ag, af, as, asAlvo, faltas, limite });
+    let nomeCopia = `${nome} (cópia)`;
+    for (let n = 2; nomeRepetido(nomeCopia, null); n++) nomeCopia = `${nome} (cópia ${n})`;
+    const copia = novaMateria({ name: nomeCopia.slice(0, 50), ac1, ac2, ag, af, as, asAlvo, faltas, limite });
     estado.materias.splice(indice + 1, 0, copia);
     salvar();
     renderizar();
@@ -2330,8 +2356,6 @@
 
   const ordenarAgenda = () => agenda.sort((a, b) => a.data.localeCompare(b.data) || (a.criado || 0) - (b.criado || 0));
   const tituloEvento = (e) => [TIPOS[e.tipo], e.materia].filter(Boolean).join(" · ");
-  const chaveNome = (t) => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toLocaleLowerCase("pt-BR");
-  const mesmaMateria = (a, b) => chaveNome(a) === chaveNome(b);
   const proximosEventos = () => {
     const hoje = hojeISO();
     return ordenarAgenda().filter((e) => e.data >= hoje);
