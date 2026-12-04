@@ -22,7 +22,7 @@
       href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@500;600&amp;display=swap"
       rel="stylesheet"
     >
-    <link rel="stylesheet" href="calculadora-media-facens.css?v=42">
+    <link rel="stylesheet" href="calculadora-media-facens.css?v=46">
     <script>document.documentElement.dataset.theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";</script>
   </head>
 
@@ -159,6 +159,29 @@
       ></section>
 
     </main>
+
+    <nav class="tabbar" aria-label="Atalhos">
+      <button type="button" data-tab="open-agenda">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+        <span>Agenda</span>
+      </button>
+      <button type="button" data-tab="open-semestres">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+        <span>Semestres</span>
+      </button>
+      <button type="button" data-tab="import" class="tabbar-principal">
+        <i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg></i>
+        <span>Importar</span>
+      </button>
+      <button type="button" data-tab="open-pesos">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+        <span>Pesos</span>
+      </button>
+      <button type="button" data-tab="share">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13"/></svg>
+        <span>Compartilhar</span>
+      </button>
+    </nav>
 
     <footer class="site-footer">
       <div class="footer-inner">
@@ -648,6 +671,6 @@
       <button type="button" id="aviso-desfazer">Desfazer</button>
     </div>
 
-    <script src="calculadora-media-facens.js?v=42" defer></script>
+    <script src="calculadora-media-facens.js?v=44" defer></script>
   </body>
 </html>

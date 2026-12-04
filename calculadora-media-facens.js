@@ -269,13 +269,22 @@
   }
 
   const lista = $("subjects");
+  const celular = matchMedia("(max-width: 640px)");
+  const abertos = new Set();
+
+  function alternarCard(card, abrir = !card.classList.contains("aberto")) {
+    const id = Number(card.dataset.id);
+    if (abrir) abertos.add(id); else abertos.delete(id);
+    card.classList.toggle("aberto", abrir);
+    card.querySelector(".expandir").setAttribute("aria-expanded", String(abrir));
+  }
 
   const iconeX = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 
   function htmlCard(materia, indice) {
     const id = materia.id;
     return `
-      <article class="card" data-id="${id}" aria-label="${escaparHTML(nomeDe(materia, indice))}">
+      <article class="card${abertos.has(id) ? " aberto" : ""}" data-id="${id}" aria-label="${escaparHTML(nomeDe(materia, indice))}">
         <div class="head">
           <button type="button" class="icon-btn alca" data-action="alca" aria-label="Mover matéria (arraste, ou use as setas)" title="Arraste para mover">
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>
@@ -294,6 +303,9 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
           </button>
           <button type="button" class="icon-btn remove" data-action="remove" aria-label="Remover matéria" title="Remover matéria">${iconeX}</button>
+          <button type="button" class="icon-btn expandir" data-action="expandir" aria-expanded="${abertos.has(id)}" aria-label="Abrir ou fechar as notas">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
         </div>
 
         <div class="bar" aria-hidden="true">
@@ -382,6 +394,17 @@
           <span class="status" data-out="status">Preencha as notas</span>
           <span class="note" data-out="aviso"></span>
         </div>
+
+        <div class="card-acoes">
+          <button type="button" data-action="duplicar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+            Duplicar
+          </button>
+          <button type="button" class="remove" data-action="remove">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>
+            Remover
+          </button>
+        </div>
       </article>
     `;
   }
@@ -403,7 +426,14 @@
     `;
   }
 
+  let primeiraVez = true;
+
   function renderizar() {
+    if (primeiraVez) {
+      primeiraVez = false;
+      const vazia = (m) => ![...IDS, "as"].some((id) => String(m[id]).trim() !== "");
+      if (estado.materias.every(vazia) && estado.materias[0]) abertos.add(estado.materias[0].id);
+    }
     lista.innerHTML = estado.materias.map(htmlCard).join("") + htmlAdicionar();
     atualizar();
   }
@@ -464,7 +494,7 @@
         card.querySelector(`[data-field="${campo}"]`).classList.toggle("invalid", r.invalidas.includes(campo));
       });
 
-      card.querySelector(".remove").disabled = estado.materias.length <= MIN_MATERIAS;
+      card.querySelectorAll(".remove").forEach((b) => { b.disabled = estado.materias.length <= MIN_MATERIAS; });
 
       const sim = out("sim");
       if (r.sim) {
@@ -663,6 +693,15 @@
       .flatMap(({ card }) => [...card.querySelectorAll('input[type="text"]')].filter((el) => el.offsetParent !== null));
   }
 
+  lista.addEventListener("focusin", (e) => {
+    const card = e.target.closest(".card");
+    if (card && celular.matches && !card.classList.contains("aberto") && e.target.matches("input")) alternarCard(card, true);
+  });
+
+  document.querySelectorAll("[data-tab]").forEach((b) => {
+    b.addEventListener("click", () => $(b.dataset.tab).click());
+  });
+
   lista.addEventListener("keydown", (e) => {
     const campo = e.target.dataset?.field;
     if (!campo || e.target.type !== "text") return;
@@ -747,6 +786,15 @@
   });
 
   lista.addEventListener("click", (e) => {
+    const card = e.target.closest(".card");
+    if (card && celular.matches && !e.target.closest('[data-action="alca"]')) {
+      if (!card.classList.contains("aberto") || e.target.closest('[data-action="expandir"]')) {
+        alternarCard(card);
+        if (card.classList.contains("aberto")) card.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        return;
+      }
+    }
+
     const botao = e.target.closest("[data-action]");
     if (!botao) return;
 
@@ -754,6 +802,7 @@
       if (estado.materias.length >= MAX_MATERIAS) return;
       const nova = novaMateria();
       estado.materias.push(nova);
+      abertos.add(nova.id);
       salvar();
       renderizar();
       const nome = cardDe(nova).querySelector(".name");
