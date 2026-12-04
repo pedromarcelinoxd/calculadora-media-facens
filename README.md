@@ -28,15 +28,21 @@ manda suas notas pra lugar nenhum.
 - **Compartilhar** suas médias numa imagem no formato de story, com 5 cores pra
   escolher.
 - **Mudar os pesos** se alguma matéria usar uma conta diferente.
-- **Controlar as faltas** de cada matéria (o limite padrão é 20).
+- **Controlar as faltas** de cada matéria (o limite padrão é 20), com um botão
+  de "+1 falta" direto no card.
+- **Ver as provas finais** num painel: quais AFs e ASs faltam, quanto precisa em
+  cada uma e quando é a prova.
 - **Marcar provas, AFs e apresentações** numa agenda que conta os dias úteis até
   cada uma, já descontando os feriados nacionais e os de Sorocaba.
-- **Guardar os semestres** que já fecharam e ver a média do curso.
+- **Guardar os semestres** que já fecharam, ver a média do curso e um gráfico de
+  como ela evoluiu.
 - **Adicionar e remover matérias** (até 12).
 - **Ver o resumo do semestre**: média geral e quantas matérias estão aprovadas, em
   risco ou dependendo da AF.
 - **Tema claro e escuro**, que segue o do seu celular ou computador.
-- **Instalar como app** no celular, pelo "Adicionar à tela inicial".
+- **Instalar como app** no celular, pelo "Adicionar à tela inicial" ou pelo botão
+  "Instalar app" no rodapé.
+- **Usar sem internet.** Depois da primeira visita, o site abre mesmo offline.
 
 ## Sobre a AS (substitutiva)
 
@@ -80,6 +86,8 @@ calculadora-media-facens.css  o visual
 calculadora-media-facens.js   toda a lógica
 favicon.svg                   ícone da aba
 manifest.webmanifest          configuração pra instalar como app
+sw.js                         guarda o site pra funcionar offline
+og.png                        imagem da prévia do link (WhatsApp etc.)
 icons/                        ícones do app
 facens-logo.png               logo
 vercel.json                   cabeçalhos de segurança do site

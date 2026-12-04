@@ -349,7 +349,11 @@
 
         <div class="faltas">
           <label for="faltas-${id}">Faltas</label>
-          <input type="text" inputmode="numeric" id="faltas-${id}" data-field="faltas" placeholder="0" autocomplete="off" value="${escaparHTML(materia.faltas)}">
+          <span class="faltas-passo">
+            <button type="button" class="passo" data-action="falta-menos" aria-label="Uma falta a menos">−</button>
+            <input type="text" inputmode="numeric" id="faltas-${id}" data-field="faltas" placeholder="0" autocomplete="off" value="${escaparHTML(materia.faltas)}">
+            <button type="button" class="passo" data-action="falta-mais" aria-label="Mais uma falta">+</button>
+          </span>
           <span aria-hidden="true">de</span>
           <input type="text" inputmode="numeric" data-field="limite" placeholder="${LIMITE_FALTAS_PADRAO}" aria-label="Máximo de faltas da matéria" title="Máximo de faltas (padrão ${LIMITE_FALTAS_PADRAO})" autocomplete="off" value="${escaparHTML(materia.limite)}">
           <span aria-hidden="true">máx.</span>
@@ -399,6 +403,13 @@
           <span class="status" data-out="status">Preencha as notas</span>
           <span class="note" data-out="aviso"></span>
         </div>
+
+        <div class="faltas-rapido">
+          <span data-out="faltas-curto"></span>
+          <button type="button" data-action="falta-mais">+1 falta</button>
+        </div>
+
+        <span class="swipe-dica" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>Remover</span>
 
         <div class="card-acoes">
           <button type="button" data-action="duplicar">
@@ -489,6 +500,10 @@
           : f.restam === 0
             ? "no limite, nenhuma a mais"
             : `pode faltar mais ${f.restam}`;
+      const limiteTexto = String(materia.limite ?? "").trim();
+      const curto = out("faltas-curto");
+      curto.textContent = `${Number.parseInt(materia.faltas, 10) || 0} de ${limiteTexto === "" ? LIMITE_FALTAS_PADRAO : limiteTexto} faltas`;
+      curto.dataset.nivel = info.dataset.nivel;
       card.setAttribute("aria-label", nomeDe(materia, indice));
       out("avg").textContent = formatar(r.media);
       out("bar").style.width = `${r.media * 10}%`;
@@ -809,9 +824,40 @@
     animarAprovacao = false;
   });
 
+  let ignorarClique = false;
+
+  function mudarFalta(materia, passo) {
+    if (!materia) return;
+    const antes = materia.faltas;
+    const novo = Math.max(0, (Number.parseInt(materia.faltas, 10) || 0) + passo);
+    materia.faltas = String(novo);
+    const campo = cardDe(materia)?.querySelector('[data-field="faltas"]');
+    if (campo) campo.value = materia.faltas;
+    salvar();
+    atualizar();
+    if (passo > 0) {
+      navigator.vibrate?.(12);
+      const f = avaliarFaltas(materia);
+      const indice = estado.materias.indexOf(materia);
+      mostrarAviso(`Falta em ${nomeDe(materia, indice)} · ${novo} de ${f.limite ?? LIMITE_FALTAS_PADRAO}`, {
+        desfazer: () => {
+          materia.faltas = antes;
+          const c = cardDe(materia)?.querySelector('[data-field="faltas"]');
+          if (c) c.value = antes;
+          salvar();
+          atualizar();
+        },
+      });
+    }
+  }
+
   lista.addEventListener("click", (e) => {
+    if (ignorarClique) {
+      e.preventDefault();
+      return;
+    }
     const card = e.target.closest(".card");
-    if (card && celular.matches && !e.target.closest('[data-action="alca"]')) {
+    if (card && celular.matches && !e.target.closest('[data-action="alca"], .faltas-rapido button')) {
       if (!card.classList.contains("aberto") || e.target.closest('[data-action="expandir"]')) {
         alternarCard(card);
         if (card.classList.contains("aberto")) card.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -851,6 +897,11 @@
       return;
     }
 
+    if (botao.dataset.action === "falta-mais" || botao.dataset.action === "falta-menos") {
+      mudarFalta(materiaDe(botao), botao.dataset.action === "falta-mais" ? 1 : -1);
+      return;
+    }
+
     if (botao.dataset.action === "conta") {
       mostrarConta(materiaDe(botao));
       return;
@@ -881,6 +932,59 @@
     card?.querySelector(".name")?.select();
     mostrarAviso(`"${nome}" duplicada`);
   }
+
+  let deslize = null;
+
+  lista.addEventListener("pointerdown", (e) => {
+    if (!celular.matches || e.button > 0) return;
+    const card = e.target.closest(".card");
+    if (!card || e.target.closest("input, button, select, label, textarea")) return;
+    deslize = { card, id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, ativo: false };
+  });
+
+  lista.addEventListener("pointermove", (e) => {
+    if (!deslize || e.pointerId !== deslize.id) return;
+    const dx = e.clientX - deslize.x;
+    const dy = e.clientY - deslize.y;
+    if (!deslize.ativo) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
+        deslize = null;
+        return;
+      }
+      if (dx > -12 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+      deslize.ativo = true;
+      deslize.card.classList.add("deslizando");
+      try { deslize.card.setPointerCapture(e.pointerId); } catch {}
+    }
+    deslize.dx = Math.min(0, dx);
+    const card = deslize.card;
+    card.style.setProperty("--deslize", `${deslize.dx}px`);
+    card.classList.toggle("vai-remover", deslize.dx < -card.offsetWidth * 0.35);
+  });
+
+  function soltarDeslize(e) {
+    if (!deslize || e.pointerId !== deslize.id) return;
+    const { card, dx, ativo } = deslize;
+    deslize = null;
+    if (!ativo) return;
+    ignorarClique = true;
+    setTimeout(() => { ignorarClique = false; }, 60);
+    card.classList.remove("deslizando");
+    const remover = e.type === "pointerup" && dx < -card.offsetWidth * 0.35;
+    if (remover && estado.materias.length > MIN_MATERIAS) {
+      navigator.vibrate?.(15);
+      card.style.setProperty("--deslize", "-110%");
+      card.classList.add("saindo");
+      setTimeout(() => removerMateria(materiaDe(card)), 180);
+      return;
+    }
+    if (remover) mostrarAviso("Precisa ter pelo menos uma matéria.");
+    card.style.removeProperty("--deslize");
+    card.classList.remove("vai-remover");
+  }
+
+  lista.addEventListener("pointerup", soltarDeslize);
+  lista.addEventListener("pointercancel", soltarDeslize);
 
   function aplicarOrdemDoDOM() {
     const ids = [...lista.querySelectorAll(".card")].map((c) => Number(c.dataset.id));
@@ -1258,8 +1362,11 @@
     mostrarAviso(`"${nome}" removida`, { desfazer: true });
   }
 
+  let acaoDesfazer = null;
+
   function mostrarAviso(mensagem, { desfazer = false } = {}) {
     const aviso = $("aviso");
+    acaoDesfazer = typeof desfazer === "function" ? desfazer : null;
     $("aviso-texto").textContent = mensagem;
     $("aviso-desfazer").hidden = !desfazer;
     aviso.hidden = false;
@@ -1276,9 +1383,16 @@
       if (aviso.classList.contains("saindo")) aviso.hidden = true;
     }, 200);
     ultimaRemovida = null;
+    acaoDesfazer = null;
   }
 
   $("aviso-desfazer").addEventListener("click", () => {
+    if (acaoDesfazer) {
+      const acao = acaoDesfazer;
+      esconderAviso();
+      acao();
+      return;
+    }
     if (!ultimaRemovida || estado.materias.length >= MAX_MATERIAS) {
       esconderAviso();
       return;
@@ -2327,6 +2441,7 @@
     if (corridos === 0) return "hoje";
     if (corridos === 1) return "amanhã";
     const uteis = diasUteisAte(iso);
+    if (uteis === 0) return `em ${corridos} dias`;
     return `em ${uteis} ${uteis === 1 ? "dia útil" : "dias úteis"}`;
   }
 
@@ -2363,6 +2478,76 @@
 
   const ICONE_CALENDARIO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
 
+  function desenharFinais(proximos) {
+    const bloco = $("finais");
+    const { meta } = lerMeta();
+    const itens = [];
+    estado.materias.forEach((m, i) => {
+      const r = avaliarMateria(m, meta);
+      const tipo = r.grupo === "warn" && r.sim ? "af" : r.texto === "Faça a AS" ? "as" : null;
+      if (!tipo) return;
+      const nome = nomeDe(m, i);
+      const evento = proximos.find((e) => e.tipo === tipo && e.materia && mesmaMateria(e.materia, nome));
+      itens.push({ m, nome, tipo, precisa: Math.ceil(r.precisa * 100 - 1e-9) / 100, evento });
+    });
+
+    bloco.hidden = !itens.length;
+    if (!itens.length) return;
+
+    itens.sort((a, b) =>
+      (a.evento ? 0 : 1) - (b.evento ? 0 : 1)
+      || (a.evento && b.evento ? a.evento.data.localeCompare(b.evento.data) : 0)
+      || b.precisa - a.precisa);
+
+    const af = itens.filter((x) => x.tipo === "af").length;
+    const as = itens.length - af;
+    $("finais-resumo").textContent = `${[af && `${af} ${af === 1 ? "AF" : "AFs"}`, as && `${as} ${as === 1 ? "AS" : "ASs"}`].filter(Boolean).join(" e ")} pela frente`;
+
+    $("finais-lista").innerHTML = itens.map(({ m, nome, tipo, precisa, evento }) => {
+      const nivel = precisa >= 7 ? "bad" : precisa >= 5 ? "warn" : "ok";
+      let quando = "Sem data marcada";
+      if (evento) {
+        const d = doISO(evento.data);
+        quando = `${maiuscula(DIAS_SEMANA[d.getDay()])}, ${diaMes(d)} · ${quandoTexto(evento.data)}`;
+      }
+      return `
+        <li class="final" data-nivel="${nivel}"${evento ? ` data-urgencia="${urgencia(evento.data)}"` : ""}>
+          <button type="button" class="final-abrir" data-final="${m.id}">
+            <span class="final-linha"><span class="ag-tipo" data-tipo="${tipo}">${TIPOS[tipo]}</span><span class="final-nome">${escaparHTML(nome)}</span></span>
+            <small class="final-quando">${escaparHTML(quando)}</small>
+          </button>
+          <span class="final-precisa"><small>precisa</small><b>${formatar(precisa)}</b></span>
+          ${evento ? "" : `<button type="button" class="final-marcar" data-marcar="${m.id}" data-tipo="${tipo}">Marcar data</button>`}
+        </li>`;
+    }).join("");
+  }
+
+  $("finais-lista").addEventListener("click", (e) => {
+    const marcar = e.target.closest("[data-marcar]");
+    if (marcar) {
+      const m = estado.materias.find((x) => x.id === Number(marcar.dataset.marcar));
+      if (!m) return;
+      abrirAgenda({ materia: nomeDe(m, estado.materias.indexOf(m)) });
+      if ($("agenda-tipo")) $("agenda-tipo").value = marcar.dataset.tipo;
+      return;
+    }
+    const abrir = e.target.closest("[data-final]");
+    if (!abrir) return;
+    const m = estado.materias.find((x) => x.id === Number(abrir.dataset.final));
+    const card = m && cardDe(m);
+    if (!card) return;
+    if (card.hidden) {
+      prefs.foco = false;
+      salvarPrefs();
+      organizar();
+    }
+    if (celular.matches) alternarCard(card, true);
+    card.scrollIntoView({ block: "center", behavior: "smooth" });
+    card.classList.remove("destaque");
+    void card.offsetWidth;
+    card.classList.add("destaque");
+  });
+
   function atualizarAgendaNosCards() {
     const proximos = proximosEventos();
     estado.materias.forEach((m, i) => {
@@ -2379,6 +2564,7 @@
     });
 
     desenharSemana(proximos);
+    desenharFinais(proximos);
 
     const prox = $("resumo-agenda");
     const primeiro = proximos[0];
@@ -2605,6 +2791,50 @@
   const mediaDe = (materias) =>
     materias.length ? materias.reduce((t, m) => t + m.media, 0) / materias.length : null;
 
+  function graficoSemestres(pontos, meta) {
+    const n = pontos.length;
+    const W = Math.max(320, n * 58);
+    const H = 172;
+    const lado = 30;
+    const topo = 30;
+    const base = 132;
+    const valores = [...pontos.map((p) => p.media), meta];
+    const minimo = Math.max(0, Math.floor(Math.min(...valores)) - 1);
+    const maximo = Math.min(10, Math.ceil(Math.max(...valores)) + 1);
+    const x = (i) => (n === 1 ? W / 2 : lado + (i * (W - lado * 2)) / (n - 1));
+    const y = (v) => base - ((Math.min(maximo, Math.max(minimo, v)) - minimo) / (maximo - minimo || 1)) * (base - topo);
+    const caminho = (lista) => lista.map((p, k) => `${k ? "L" : "M"}${x(pontos.indexOf(p)).toFixed(1)} ${y(p.media).toFixed(1)}`).join(" ");
+    const fechados = pontos.filter((p) => !p.atual);
+    const atual = pontos.find((p) => p.atual);
+    const ultimoFechado = fechados.at(-1);
+
+    let svg = `<svg viewBox="0 0 ${W} ${H}" style="width:${n > 6 ? `${W}px` : "100%"}" role="img" aria-label="${escaparHTML(pontos.map((p) => `${p.nome}: ${formatar(p.media)}`).join("; "))}">`;
+    svg += `<line class="sg-meta" x1="${lado - 14}" x2="${W - lado + 14}" y1="${y(meta)}" y2="${y(meta)}"/>`;
+    svg += `<text class="sg-meta-texto" x="${W - lado + 14}" y="${y(meta) + 14}" text-anchor="end">mínima ${formatar1(meta)}</text>`;
+    if (fechados.length > 1) svg += `<path class="sg-linha" d="${caminho(fechados)}"/>`;
+    if (atual && ultimoFechado) svg += `<path class="sg-linha sg-tracejada" d="${caminho([ultimoFechado, atual])}"/>`;
+    pontos.forEach((p, i) => {
+      const passa = p.media >= meta - 1e-9;
+      svg += `<circle class="sg-ponto${passa ? "" : " sg-abaixo"}${p.atual ? " sg-atual" : ""}" cx="${x(i)}" cy="${y(p.media)}" r="5"/>`;
+      svg += `<text class="sg-valor" x="${x(i)}" y="${y(p.media) - 11}">${formatar(p.media)}</text>`;
+      svg += `<text class="sg-nome" x="${x(i)}" y="${H - 14}">${escaparHTML(p.nome)}</text>`;
+    });
+    svg += "</svg>";
+
+    let tendencia = "";
+    if (n >= 2) {
+      const ult = pontos[n - 1];
+      const ant = pontos[n - 2];
+      const dif = ult.media - ant.media;
+      const sinal = Math.abs(dif) < 0.005 ? "igual" : dif > 0 ? "sobe" : "desce";
+      const texto = sinal === "igual"
+        ? `Igual a ${escaparHTML(ant.nome)}`
+        : `${dif > 0 ? "▲" : "▼"} ${formatar(Math.abs(dif))} em relação a ${escaparHTML(ant.nome)}`;
+      tendencia = `<p class="sg-tendencia" data-sinal="${sinal}">${texto}${ult.atual ? " · semestre atual até agora" : ""}</p>`;
+    }
+    return `<div class="sg-rolagem">${svg}</div>${tendencia}`;
+  }
+
   function mostrarHistorico() {
     const { meta } = lerMeta();
     const todas = historico.flatMap((s) => s.materias);
@@ -2617,17 +2847,12 @@
 
     const grafico = $("sem-grafico");
     grafico.hidden = historico.length === 0;
-    grafico.style.setProperty("--meta", `${meta * 10}%`);
-    grafico.innerHTML = historico.map((s) => {
-      const media = mediaDe(s.materias) ?? 0;
-      const passa = media >= meta - 1e-9;
-      return `
-        <div class="sem-barra" data-passa="${passa ? "sim" : "nao"}">
-          <span class="sem-barra-valor">${formatar(media)}</span>
-          <span class="sem-barra-trilho"><i style="height:${media * 10}%"></i></span>
-          <span class="sem-barra-nome">${escaparHTML(s.nome)}</span>
-        </div>`;
-    }).join("");
+    if (!grafico.hidden) {
+      const pontos = historico.map((s) => ({ nome: s.nome, media: mediaDe(s.materias) ?? 0 }));
+      const atuais = estado.materias.map((m) => avaliarMateria(m, meta)).filter((r) => r.completa);
+      if (atuais.length) pontos.push({ nome: "Atual", media: mediaDe(atuais), atual: true });
+      grafico.innerHTML = graficoSemestres(pontos, meta);
+    }
 
     $("sem-lista").innerHTML = historico.length
       ? [...historico].reverse().map((s) => {
@@ -2973,5 +3198,111 @@
       iniciar();
       mostrarAviso("Notas trazidas do outro aparelho");
     })();
+  }
+
+  const VERSAO_NOVIDADES = "0.6.0";
+  const dialogoNovidades = $("novidades-dialog");
+  const marcarNovidades = () => {
+    prefs.novidades = VERSAO_NOVIDADES;
+    salvarPrefs();
+  };
+  dialogoNovidades.addEventListener("close", marcarNovidades);
+  $("novidades-fechar").addEventListener("click", () => dialogoNovidades.close());
+  $("novidades-ok").addEventListener("click", () => dialogoNovidades.close());
+  $("novidades-rodape").addEventListener("click", () => dialogoNovidades.showModal());
+  if (prefs.novidades !== VERSAO_NOVIDADES) {
+    if (!prefs.tutorialVisto) {
+      marcarNovidades();
+    } else if (!doLink && !codigoLevar) {
+      setTimeout(() => {
+        if (!document.querySelector("dialog[open]")) dialogoNovidades.showModal();
+      }, 900);
+    }
+  }
+
+  let pedidoInstalar = null;
+  const botoesInstalar = [$("instalar"), $("instalar-topo")];
+  const jaInstalado = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  const mostrarBotoesInstalar = (mostrar) => botoesInstalar.forEach((b) => { b.hidden = !mostrar; });
+  mostrarBotoesInstalar(!jaInstalado());
+
+  const dialogoInstalar = $("instalar-dialog");
+  function mostrarPlataforma(qual) {
+    dialogoInstalar.querySelectorAll("[data-plataforma]").forEach((el) => {
+      if (el.matches("button")) el.setAttribute("aria-selected", String(el.dataset.plataforma === qual));
+      else el.hidden = el.dataset.plataforma !== qual;
+    });
+  }
+  function plataformaAtual() {
+    const ua = navigator.userAgent;
+    if (/iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1)) return "iphone";
+    return "android";
+  }
+
+  let avisarPedido = null;
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    pedidoInstalar = e;
+    mostrarBotoesInstalar(true);
+    avisarPedido?.();
+  });
+
+  const esperarPedido = (ms) => new Promise((ok) => {
+    const t = setTimeout(ok, ms);
+    avisarPedido = () => {
+      clearTimeout(t);
+      ok();
+    };
+  });
+
+  botoesInstalar.forEach((b) => b.addEventListener("click", async () => {
+    if (!pedidoInstalar && plataformaAtual() === "android") {
+      b.disabled = true;
+      await esperarPedido(2500);
+      b.disabled = false;
+      avisarPedido = null;
+    }
+    if (pedidoInstalar) {
+      const pedido = pedidoInstalar;
+      pedidoInstalar = null;
+      pedido.prompt();
+      try {
+        const { outcome } = await pedido.userChoice;
+        if (outcome === "accepted") mostrarBotoesInstalar(false);
+      } catch {
+      }
+      return;
+    }
+    mostrarPlataforma(plataformaAtual());
+    dialogoInstalar.showModal();
+  }));
+
+  dialogoInstalar.querySelector(".instalar-abas").addEventListener("click", (e) => {
+    const aba = e.target.closest("[data-plataforma]");
+    if (aba) mostrarPlataforma(aba.dataset.plataforma);
+  });
+  $("instalar-fechar").addEventListener("click", () => dialogoInstalar.close());
+  $("instalar-ok").addEventListener("click", () => dialogoInstalar.close());
+
+  window.addEventListener("appinstalled", () => {
+    mostrarBotoesInstalar(false);
+    if (dialogoInstalar.open) dialogoInstalar.close();
+    mostrarAviso("App instalado ✓");
+  });
+
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+    window.addEventListener("load", async () => {
+      try {
+        await navigator.serviceWorker.register("sw.js");
+        const pronto = await navigator.serviceWorker.ready;
+        const urls = [
+          location.pathname,
+          ...[...document.querySelectorAll('link[rel="stylesheet"], link[rel="icon"], link[rel="manifest"], link[rel="apple-touch-icon"], script[src], img.brand')]
+            .map((el) => el.href || el.src),
+        ];
+        pronto.active?.postMessage({ tipo: "guardar", urls });
+      } catch {
+      }
+    });
   }
 })();
